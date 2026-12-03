@@ -1,4 +1,5 @@
-// Stub – udfyldes i en senere fase (se PLAN.md afsnit 10.3).
+import { ComingSoon } from '../ui'
+
 export default function Transfers() {
-  return null
+  return <ComingSoon what="Her ser du jeres faste overførsler, og hvad de skal være." />
 }

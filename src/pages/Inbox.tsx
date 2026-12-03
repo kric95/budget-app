@@ -1,4 +1,5 @@
-// Stub – udfyldes i en senere fase (se PLAN.md afsnit 10.3).
+import { ComingSoon } from '../ui'
+
 export default function Inbox() {
-  return null
+  return <ComingSoon what="Her kategoriserer du de posteringer, appen ikke selv kunne placere." />
 }

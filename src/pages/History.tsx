@@ -1,4 +1,5 @@
-// Stub – udfyldes i en senere fase (se PLAN.md afsnit 10.3).
+import { ComingSoon } from '../ui'
+
 export default function History() {
-  return null
+  return <ComingSoon what="Her ser du alle ændringer i budget, aftaler og overførsler." />
 }
