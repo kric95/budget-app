@@ -1,2 +1,57 @@
-// Stub – udfyldes i en senere fase (se PLAN.md).
-export {}
+import type { BudgetData, Month, PersonId, TransferLine } from '../types'
+import { toOre, type Ore } from './money'
+import { versionAt } from './budget'
+import { expectedTransfer } from './pools'
+
+/** "Sat op i banken" (øre). */
+export function bankAmount(line: TransferLine, m: Month): Ore {
+  const v = versionAt(line.bankAmounts, m)
+  return v ? toOre(v.amount) : 0
+}
+
+/** "Modtaget": sum af transferLine-allocations for linjen i måned m (øre), eller null hvis ingen. */
+export function received(data: BudgetData, lineId: string, m: Month): Ore | null {
+  let sum = 0
+  let found = false
+  for (const tx of data.transactions) {
+    for (const a of tx.allocations) {
+      if (a.kind === 'transferLine' && a.lineId === lineId && a.month === m) {
+        sum += toOre(a.amount)
+        found = true
+      }
+    }
+  }
+  return found ? sum : null
+}
+
+export interface ActualTransfer {
+  amount: Ore
+  source: 'received' | 'assumed'
+}
+
+export function actualTransfer(data: BudgetData, line: TransferLine, m: Month): ActualTransfer {
+  const r = received(data, line.id, m)
+  return r === null ? { amount: bankAmount(line, m), source: 'assumed' } : { amount: r, source: 'received' }
+}
+
+/** Skal være − faktisk. + = har overført for lidt, − = har overført for meget (øre). */
+export function deviation(data: BudgetData, line: TransferLine, m: Month): Ore {
+  return expectedTransfer(data, line.id, m) - actualTransfer(data, line, m).amount
+}
+
+export function linesOf(data: BudgetData, personId: PersonId): TransferLine[] {
+  return data.transferLines.filter((l) => l.personId === personId).sort((a, b) => a.order - b.order)
+}
+
+/** Uafregnede engangsudligninger for personen i måned m (øre). */
+export function openCorrections(data: BudgetData, personId: PersonId, m: Month): Ore {
+  return data.corrections
+    .filter((c) => c.personId === personId && c.month === m && !c.settled)
+    .reduce((s, c) => s + toOre(c.amount), 0)
+}
+
+/** Anbefalet samlet overførsel for personen i måned m (øre). */
+export function personExpected(data: BudgetData, personId: PersonId, m: Month): Ore {
+  const lines = linesOf(data, personId).reduce((s, l) => s + expectedTransfer(data, l.id, m), 0)
+  return lines + openCorrections(data, personId, m)
+}
