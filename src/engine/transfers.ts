@@ -1,4 +1,4 @@
-import type { BudgetData, Month, PersonId, TransferLine } from '../types'
+import type { BudgetData, ISODate, Month, PersonId, TransferLine } from '../types'
 import { toOre, type Ore } from './money'
 import { versionAt } from './budget'
 import { expectedTransfer } from './pools'
@@ -54,4 +54,42 @@ export function openCorrections(data: BudgetData, personId: PersonId, m: Month):
 export function personExpected(data: BudgetData, personId: PersonId, m: Month): Ore {
   const lines = linesOf(data, personId).reduce((s, l) => s + expectedTransfer(data, l.id, m), 0)
   return lines + openCorrections(data, personId, m)
+}
+
+export type TransferStatusKind = 'fix' | 'differs' | 'received' | 'missing' | 'pending' | 'assumed'
+
+export interface TransferStatus {
+  kind: TransferStatusKind
+  expected: Ore
+  bank: Ore
+  received: Ore | null
+  /** fix: skal være − sat op. differs: modtaget − sat op. Ellers 0. */
+  diff: Ore
+}
+
+/**
+ * Status for en overførsel i måned m – PLAN.md 10.3 (Overblik, punkt 4), første regel der passer.
+ * Tilføjelse: måneder før importstart vises som "antaget" (de kommer fra Excel, ikke fra banken),
+ * og "ikke modtaget" kræver, at importen dækker måneden (seneste CSV-dato ≥ den 5. i måneden).
+ */
+export function transferStatus(
+  data: BudgetData,
+  line: TransferLine,
+  m: Month,
+  today: ISODate,
+  lastCsvDate: ISODate | null,
+): TransferStatus {
+  const expected = expectedTransfer(data, line.id, m)
+  const bank = bankAmount(line, m)
+  const rec = received(data, line.id, m)
+  const base = { expected, bank, received: rec }
+  if (expected !== bank) return { ...base, kind: 'fix', diff: expected - bank }
+  if (rec !== null && rec !== bank) return { ...base, kind: 'differs', diff: rec - bank }
+  if (rec !== null) return { ...base, kind: 'received', diff: 0 }
+  if (m < data.settings.importStartDate.slice(0, 7)) return { ...base, kind: 'assumed', diff: 0 }
+  const cur = today.slice(0, 7)
+  const covered = lastCsvDate !== null && lastCsvDate >= `${m}-05`
+  const due = m < cur || (m === cur && Number(today.slice(8, 10)) >= 5)
+  if (bank > 0 && due && covered) return { ...base, kind: 'missing', diff: 0 }
+  return { ...base, kind: 'pending', diff: 0 }
 }

@@ -61,3 +61,23 @@ export function paidCategoryYear(data: BudgetData, categoryId: string, year: num
 export function paidByMonth(data: BudgetData, post: Post, year: number): Ore[] {
   return monthRange(makeMonth(year, 1), makeMonth(year, 12)).map((m) => paid(data, post.id, m))
 }
+
+export interface LastCharge {
+  date: string
+  month: Month
+  /** Trukket beløb (positivt = træk), øre. */
+  amount: Ore
+}
+
+/** Seneste allocation på posten (efter dato og seq), eller null. */
+export function lastCharge(data: BudgetData, postId: string): LastCharge | null {
+  let best: { date: string; seq: number; month: Month; amount: Ore } | null = null
+  for (const tx of data.transactions) {
+    for (const a of tx.allocations) {
+      if (a.kind !== 'post' || a.postId !== postId) continue
+      if (!best || tx.date > best.date || (tx.date === best.date && tx.seq > best.seq))
+        best = { date: tx.date, seq: tx.seq, month: a.month, amount: -toOre(a.amount) + 0 }
+    }
+  }
+  return best && { date: best.date, month: best.month, amount: best.amount }
+}

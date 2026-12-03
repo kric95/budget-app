@@ -97,3 +97,27 @@ export function poolControlIssues(data: BudgetData): PoolControlIssue[] {
   }
   return out
 }
+
+/** Puljens beløb pr. person i måned m (øre), summeret over personens linjer. */
+export function poolAmountsByPerson(data: BudgetData, poolId: string, m: Month): Record<PersonId, Ore> {
+  const out: Record<PersonId, Ore> = {}
+  for (const [lineId, v] of Object.entries(poolAmounts(data, poolId, m))) {
+    const pid = data.transferLines.find((l) => l.id === lineId)?.personId
+    if (pid) out[pid] = (out[pid] ?? 0) + v
+  }
+  return out
+}
+
+/** Dansk forklaring af aftalens regel, fx "Ændringer deles 50/50 – Idas del afrundes til hele kroner". */
+export function anchorRuleText(data: BudgetData, anchor: PoolAnchor): string {
+  const name = (id: string) => data.settings.persons.find((p) => p.id === id)?.name ?? id
+  const shares = data.settings.persons.map((p) => ({ id: p.id, share: anchor.changeShares[p.id] ?? 0 }))
+  const full = shares.find((s) => s.share === 1)
+  if (full) return `Ændringer betales af ${name(full.id)}`
+  const r = anchor.changeShares[anchor.roundPersonId] ?? 0
+  const rounding = r > 0 && r < 1 ? ` – ${name(anchor.roundPersonId)}s del afrundes til hele kroner` : ''
+  const split = shares.every((s) => s.share === 0.5)
+    ? '50/50'
+    : shares.map((s) => `${name(s.id)} ${Math.round(s.share * 100)} %`).join(' / ')
+  return `Ændringer deles ${split}${rounding}`
+}

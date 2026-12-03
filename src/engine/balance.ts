@@ -64,3 +64,10 @@ export function actualMonthEnd(data: BudgetData): Record<Month, Ore> {
 }
 
 // Prognosen (forecast) laves i Fase 6.
+
+/** Dato for seneste CSV-postering, eller null. */
+export function latestCsvDate(data: BudgetData): ISODate | null {
+  let last: ISODate | null = null
+  for (const t of data.transactions) if (t.source === 'nordea-csv' && (last === null || t.date > last)) last = t.date
+  return last
+}
