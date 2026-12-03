@@ -3,7 +3,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { parseBudgetData } from '../../schema'
 import type { BudgetData } from '../../types'
 import {
@@ -36,9 +36,15 @@ function close(actualOre: number, expectedKr: number, label: string) {
 
 describe.skipIf(!existsSync(dir))('golden 2026 (rigtige data)', () => {
   const load = (f: string) => JSON.parse(readFileSync(resolve(dir, f), 'utf-8').replace(/^﻿/, ''))
-  const parsed = parseBudgetData(load('budget-seed-2026.json'))
-  const golden = load('golden-2026.json') as Golden
-  const data = (parsed.ok ? parsed.data : null) as BudgetData
+  // Indlæses først i beforeAll, så intet læses, når testene springes over (CI).
+  let parsed: ReturnType<typeof parseBudgetData>
+  let golden: Golden
+  let data: BudgetData
+  beforeAll(() => {
+    parsed = parseBudgetData(load('budget-seed-2026.json'))
+    golden = load('golden-2026.json') as Golden
+    data = (parsed.ok ? parsed.data : null) as BudgetData
+  })
   const year = 2026
   const line = (id: string) => data.transferLines.find((l) => l.id === id)!
 
