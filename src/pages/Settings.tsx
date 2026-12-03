@@ -1,10 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Download, LogOut, RefreshCw } from 'lucide-react'
+import { Download, LogOut, RefreshCw, Trash2 } from 'lucide-react'
 import { useData } from '../state/DataContext'
 import { useSession } from '../state/session'
-import { renamePersonAction } from '../state/actions'
+import { deleteRule, renamePersonAction } from '../state/actions'
+import { formatKr } from '../engine/money'
+import { applyTarget } from '../engine/matching'
+import { allocationLabel } from '../features/AllocationChip'
 import { GitHubError, readFile } from '../storage/github'
-import { Button, Card, CardHeader, Modal, TextField, useToast } from '../ui'
+import { Button, Card, CardHeader, Modal, Table, TextField, useToast } from '../ui'
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -101,7 +104,45 @@ export default function Settings() {
         </Card>
       )}
 
-      <p className="muted small">Flere indstillinger (advarselsgrænse, regler, backup) kommer i en senere version.</p>
+      {canEdit && (
+        <Card>
+          <CardHeader title={`Regler (${data.rules.length})`} />
+          <Table
+            caption="Regler"
+            rows={[...data.rules].reverse()}
+            rowKey={(r) => r.id}
+            mobileTitle={(r) => r.match.textContains.join(' / ')}
+            columns={[
+              { key: 'text', header: 'Tekst', render: (r) => <span className="mono">{r.match.textContains.join(' / ')}</span> },
+              { key: 'dir', header: 'Retning', render: (r) => (r.match.direction === 'out' ? 'Ud' : 'Ind') },
+              {
+                key: 'range', header: 'Beløb',
+                render: (r) => r.match.amountMin === undefined && r.match.amountMax === undefined
+                  ? <span className="subtle">alle</span>
+                  : `${formatKr(r.match.amountMin ?? 0, { noUnit: true })}–${r.match.amountMax !== undefined ? formatKr(r.match.amountMax) : '∞'}`,
+              },
+              {
+                key: 'target', header: 'Placeres som',
+                render: (r) => r.target.kind === 'split'
+                  ? `Del op (${r.target.parts.length + 1} udgifter)`
+                  : allocationLabel(data, applyTarget(data, r.target, { date: '2000-01-01', amount: r.match.direction === 'out' ? -1 : 1, text: '' })![0]).label,
+              },
+              { key: 'src', header: 'Kilde', render: (r) => ({ seed: 'Fra start', learned: 'Lært', manual: 'Manuel' })[r.source] },
+              {
+                key: 'del', header: '',
+                render: (r) => (
+                  <button className="btn btn-ghost icon-btn" aria-label={`Slet regel ${r.match.textContains[0]}`}
+                    onClick={() => dispatch({ message: `Regel slettet: "${r.match.textContains[0]}"`, apply: (d) => deleteRule(d, r.id) })}>
+                    <Trash2 size={16} />
+                  </button>
+                ),
+              },
+            ]}
+          />
+        </Card>
+      )}
+
+      <p className="muted small">Flere indstillinger (advarselsgrænse, backup) kommer i en senere version.</p>
 
       <Modal
         open={confirmLogout}

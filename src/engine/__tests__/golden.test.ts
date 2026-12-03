@@ -7,8 +7,8 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { parseBudgetData } from '../../schema'
 import type { BudgetData } from '../../types'
 import {
-  bankAmount, deviation, expectedTransfer, fromOre, modelledMonthEnd, paidCategoryYear,
-  poolBudget, poolControlIssues, totalBudget, yearMonths, yearBudget,
+  bankAmount, deviation, expectedTransfer, fromOre, latestActualBalance, modelledMonthEnd, paidCategoryYear,
+  parseNordeaCsv, planImport, applyImport, received, poolBudget, poolControlIssues, totalBudget, yearMonths, yearBudget,
 } from '../index'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
@@ -27,6 +27,19 @@ type Golden = {
   yearBudget2026: number
   balanceEndOfMonthModelled: Record<string, number>
   paidPerCategory2026: Record<string, number>
+  csvImport: {
+    file: string
+    rows: number
+    skippedBeforeImportStart: number
+    new: number
+    duplicatesOnSecondImport: number
+    autoCategorized: number
+    needsReview: number
+    needsReviewTexts: string[]
+    transferMonthAssignment: Record<string, string>
+    receivedDecember: Record<string, number>
+    latestBalance: { date: string; amount: number }
+  }
 }
 
 function close(actualOre: number, expectedKr: number, label: string) {
@@ -98,5 +111,40 @@ describe.skipIf(!existsSync(dir))('golden 2026 (rigtige data)', () => {
 
   it('7. alle aftaler passer med puljens budget (ingen POOL_CONTROL)', () => {
     expect(poolControlIssues(data)).toEqual([])
+  })
+
+  it('8. CSV-import af Nordea-eksemplet', () => {
+    const g = golden.csvImport
+    const csv = parseNordeaCsv(readFileSync(resolve(dir, g.file), 'utf-8'))
+    if (!csv.ok) throw new Error(csv.error)
+    expect(csv.errors).toEqual([])
+    const plan = planImport(data, csv.rows, 'imp-golden')
+    expect(plan.summary).toMatchObject({
+      rows: g.rows, skipped: g.skippedBeforeImportStart, new: g.new, duplicates: 0,
+      autoCategorized: g.autoCategorized, needsReview: g.needsReview,
+    })
+    expect(plan.transactions.filter((t) => t.status === 'needs-review').map((t) => t.text).sort())
+      .toEqual([...g.needsReviewTexts].sort())
+    // Overførslers måned: "Tekst (dato)" → måned
+    for (const [label, month] of Object.entries(g.transferMonthAssignment)) {
+      const [, text, date] = /^(.*) \((\d{4}-\d{2}-\d{2})\)$/.exec(label)!
+      const tx = plan.transactions.find((t) => t.text === text && t.date === date)
+      expect(tx?.allocations[0]?.month, label).toBe(month)
+    }
+    const after = applyImport(data, plan, g.file, '2026-12-03T12:00:00Z')
+    for (const [lineId, v] of Object.entries(g.receivedDecember)) {
+      const r = received(after, lineId, '2026-12')
+      expect(r, lineId).not.toBeNull()
+      close(r!, v, `modtaget dec ${lineId}`)
+      close(bankAmount(after.transferLines.find((l) => l.id === lineId)!, '2026-12'), v, `bank dec ${lineId}`)
+    }
+    const lb = latestActualBalance(after)!
+    expect(lb.date).toBe(g.latestBalance.date)
+    close(lb.balance, g.latestBalance.amount, 'seneste saldo')
+    // Anden import af samme fil
+    const again = planImport(after, csv.rows)
+    expect(again.summary.new).toBe(0)
+    expect(again.summary.duplicates).toBe(g.duplicatesOnSecondImport)
+    expect(parseBudgetData(JSON.parse(JSON.stringify(after))).ok).toBe(true)
   })
 })

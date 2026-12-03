@@ -1,0 +1,119 @@
+import { useState } from 'react'
+import { Pencil, Sparkles, XCircle } from 'lucide-react'
+import type { Transaction } from '../types'
+import { useData } from '../state/DataContext'
+import { useToday } from '../state/useDerived'
+import { addRule, allocateTransaction, clearAllocation, setAllocationMonth } from '../state/actions'
+import { formatKr } from '../engine/money'
+import { formatDate } from '../engine/months'
+import { Amount, Badge, Button, Drawer, MonthPicker, useToast } from '../ui'
+import { AllocationChip } from './AllocationChip'
+import { CategorizePanel } from './CategorizePanel'
+import { RuleDialog } from './RuleDialog'
+
+const STATUS: Record<Transaction['status'], string> = {
+  auto: 'Automatisk kategoriseret',
+  confirmed: 'Bekræftet',
+  'needs-review': 'Mangler kategori',
+}
+
+export function TransactionDrawer({ txId, onClose }: { txId: string | null; onClose: () => void }) {
+  const { data, dispatch, canEdit } = useData()
+  const today = useToday()
+  const toast = useToast()
+  const [editing, setEditing] = useState(false)
+  const [ruleOpen, setRuleOpen] = useState(false)
+  const tx = data.transactions.find((t) => t.id === txId) ?? null
+  const close = () => { setEditing(false); onClose() }
+  if (!tx) return null
+  const imp = data.importLog.find((i) => i.id === tx.importId)
+  const showEditor = editing || tx.allocations.length === 0
+
+  return (
+    <Drawer open onClose={close} title={tx.text}>
+      <div className="stack">
+        <div>
+          <Amount kr={tx.amount} className="inbox-amount" colored />
+          <div className="small muted">
+            {formatDate(tx.date, true)}
+            {tx.balance !== null && ` · saldo efter ${formatKr(tx.balance)}`}
+          </div>
+          <div className="row small" style={{ marginTop: 8, gap: 6 }}>
+            {tx.source === 'excel' ? <Badge tone="neutral">Fra Excel</Badge> : <Badge tone="neutral">Nordea{imp ? ` · ${imp.fileName}` : ''}</Badge>}
+            <span className="muted">{STATUS[tx.status]}</span>
+          </div>
+        </div>
+
+        <section className="stack-sm">
+          <h3>Kategori</h3>
+          {tx.allocations.length === 0 ? (
+            <p className="muted small">Ingen kategori endnu.</p>
+          ) : (
+            <ul className="plain-list">
+              {tx.allocations.map((a, i) => (
+                <li key={i} className="alloc-row">
+                  <AllocationChip data={data} allocation={a} />
+                  <Amount kr={a.amount} className="num" />
+                  {canEdit ? (
+                    <MonthPicker
+                      value={a.month}
+                      onChange={(m) => dispatch({ message: `Kategori: ${tx.text} tæller i ${m}`, apply: (d) => setAllocationMonth(d, tx.id, i, m) })}
+                    />
+                  ) : (
+                    <span className="small muted">{a.month}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {canEdit && (
+          <>
+            {showEditor ? (
+              <section className="stack-sm">
+                {tx.allocations.length > 0 && <h3>Ny kategori</h3>}
+                <CategorizePanel
+                  data={data}
+                  tx={tx}
+                  today={today}
+                  onDone={(r) => {
+                    dispatch({ message: `Kategori: ${tx.text} → ${r.label}`, apply: (d) => allocateTransaction(d, tx.id, r.allocations, r.rule) })
+                    setEditing(false)
+                    toast(r.note ?? `Gemt: ${r.label}`)
+                  }}
+                />
+                {editing && <div><Button variant="ghost" size="sm" onClick={() => setEditing(false)}>Annullér</Button></div>}
+              </section>
+            ) : (
+              <div className="row">
+                <Button icon={<Pencil size={16} />} onClick={() => setEditing(true)}>Ændr kategori</Button>
+                <Button icon={<Sparkles size={16} />} onClick={() => setRuleOpen(true)}>Opret regel ud fra denne</Button>
+                <Button
+                  variant="ghost"
+                  icon={<XCircle size={16} />}
+                  onClick={() => dispatch({ message: `Kategori fjernet: ${tx.text}`, apply: (d) => clearAllocation(d, tx.id) })}
+                >
+                  Fjern kategori
+                </Button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+      {ruleOpen && (
+        <RuleDialog
+          data={data}
+          tx={tx}
+          today={today}
+          onClose={() => setRuleOpen(false)}
+          onSave={(rule) => {
+            dispatch({ message: `Regel: "${rule.match.textContains[0]}"`, apply: (d) => addRule(d, rule) })
+            setRuleOpen(false)
+            toast('Reglen er gemt og bruges ved næste import')
+          }}
+        />
+      )}
+    </Drawer>
+  )
+}
