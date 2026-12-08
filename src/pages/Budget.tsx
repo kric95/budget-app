@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Plus } from 'lucide-react'
+import { useDialogs } from '../features/Dialogs'
 import type { Post } from '../types'
 import { useData } from '../state/DataContext'
 import { useBasics, useSelectedMonth, useToday } from '../state/useDerived'
@@ -7,7 +8,7 @@ import { chargeFactor, expectedCharge, expectedToDate, postMonthly, yearBudget }
 import { lastCharge, paidToDate, type LastCharge } from '../engine/paid'
 import { formatOre, toOre } from '../engine/money'
 import { formatDate, makeMonth, monthName, monthOf, yearOf } from '../engine/months'
-import { Card, Dot, ProgressBar, StatusChip, Table, YearPicker, scheduleLabel, type StatusTone } from '../ui'
+import { Button, Card, Dot, ProgressBar, StatusChip, Table, YearPicker, scheduleLabel, type StatusTone } from '../ui'
 import { PostDrawer } from '../features/PostDrawer'
 
 /** Hvilken måned "til dato" og "pr. md." regnes ud fra for et givet år. */
@@ -28,7 +29,8 @@ function chargeStatus(post: Post, lc: LastCharge | null, tolKr: number): { tone:
 }
 
 export default function Budget() {
-  const { data } = useData()
+  const { data, canEdit } = useData()
+  const { openWizard } = useDialogs()
   const { month } = useSelectedMonth()
   const today = useToday()
   const b = useBasics()
@@ -87,6 +89,8 @@ export default function Budget() {
         <span className="muted small">
           {hasToDate ? `Til dato = januar–${monthName(ref)} ${year}` : 'Året er ikke begyndt'}
         </span>
+        <div className="spacer" />
+        {canEdit && <Button variant="secondary" icon={<Plus size={16} />} onClick={() => openWizard({ from: monthOf(today) })}>Ny udgift</Button>}
       </div>
 
       {cards.map((c) => (
@@ -123,7 +127,7 @@ export default function Budget() {
         </details>
       )}
 
-      <PostDrawer post={open} year={year} onClose={() => setOpen(null)} />
+      <PostDrawer key={open?.id ?? "none"} post={open} year={year} onClose={() => setOpen(null)} />
     </div>
   )
 }

@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Download, LogOut, RefreshCw, Trash2 } from 'lucide-react'
 import { useData } from '../state/DataContext'
 import { useSession } from '../state/session'
-import { deleteRule, renamePersonAction } from '../state/actions'
+import { deleteRule, renamePersonAction, undismissAll } from '../state/actions'
 import { formatKr } from '../engine/money'
 import { applyTarget } from '../engine/matching'
 import { allocationLabel } from '../features/AllocationChip'
@@ -139,6 +139,16 @@ export default function Settings() {
               },
             ]}
           />
+        </Card>
+      )}
+
+      {canEdit && data.dismissedFlags.length > 0 && (
+        <Card className="card-pad row">
+          <span>{data.dismissedFlags.length} afviste handlinger er skjult.</span>
+          <div className="spacer" />
+          <Button onClick={() => { dispatch({ message: 'Vis afviste handlinger igen', apply: undismissAll }); toast('Afviste handlinger vises igen på overblikket') }}>
+            Vis afviste handlinger igen
+          </Button>
         </Card>
       )}
 

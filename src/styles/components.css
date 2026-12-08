@@ -355,3 +355,15 @@ details.collapsible[open] > summary::before { transform: rotate(90deg); }
 .chip-text { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 .alloc-row { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
 .alloc-row .num { margin-left: auto; }
+
+/* ---------- Fase 5 ---------- */
+.wizard-steps { list-style: none; display: flex; gap: var(--space-2); padding: 0; margin: 0 0 var(--space-4); font-size: 12px; font-weight: 500; color: var(--text-3); counter-reset: s; flex-wrap: wrap; }
+.wizard-steps li { counter-increment: s; display: flex; align-items: center; gap: 6px; }
+.wizard-steps li::before { content: counter(s); width: 20px; height: 20px; border-radius: 50%; background: var(--surface-2); display: grid; place-items: center; font-size: 11px; }
+.wizard-steps li[aria-current='step'] { color: var(--primary); }
+.wizard-steps li[aria-current='step']::before { background: var(--primary); color: #fff; }
+.wizard-steps li + li::after { content: none; }
+.table tr.changed td { background: var(--primary-soft); }
+.month-checks { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--space-2); }
+@media (max-width: 767px) { .month-checks { grid-template-columns: repeat(4, 1fr); } }
+.modal-foot .spacer { flex: 1; }

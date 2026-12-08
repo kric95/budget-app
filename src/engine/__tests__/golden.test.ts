@@ -6,9 +6,10 @@ import { fileURLToPath } from 'node:url'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { parseBudgetData } from '../../schema'
 import type { BudgetData } from '../../types'
+import { addBankVersion } from '../../state/actions'
 import {
   bankAmount, deviation, expectedTransfer, fromOre, latestActualBalance, modelledMonthEnd, paidCategoryYear,
-  parseNordeaCsv, planImport, applyImport, received, poolBudget, poolControlIssues, totalBudget, yearMonths, yearBudget,
+  parseNordeaCsv, planImport, applyImport, received, computeFlags, applyPostChange, toOre, poolBudget, poolControlIssues, totalBudget, yearMonths, yearBudget,
 } from '../index'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
@@ -39,6 +40,8 @@ type Golden = {
     transferMonthAssignment: Record<string, string>
     receivedDecember: Record<string, number>
     latestBalance: { date: string; amount: number }
+    amountFlags: { postId: string; month: string; expected: number; actual: number }[]
+    unexpectedMonthFlags: { postId: string; month: string; actual: number }[]
   }
 }
 
@@ -146,5 +149,44 @@ describe.skipIf(!existsSync(dir))('golden 2026 (rigtige data)', () => {
     expect(again.summary.new).toBe(0)
     expect(again.summary.duplicates).toBe(g.duplicatesOnSecondImport)
     expect(parseBudgetData(JSON.parse(JSON.stringify(after))).ok).toBe(true)
+  })
+
+  function imported(): BudgetData {
+    const csv = parseNordeaCsv(readFileSync(resolve(dir, golden.csvImport.file), 'utf-8'))
+    if (!csv.ok) throw new Error(csv.error)
+    return applyImport(data, planImport(data, csv.rows, 'imp-golden'), golden.csvImport.file, '2026-12-03T12:00:00Z')
+  }
+  const TODAY = '2026-12-03'
+  const ADMIN = { role: 'admin' as const, personId: 'kristoffer' }
+
+  it('9. flag efter import (today = 2026-12-03)', () => {
+    const flags = computeFlags(imported(), TODAY, ADMIN)
+    const amount = flags.filter((f) => f.type === 'AMOUNT_CHANGED').map((f) => f.key).sort()
+    expect(amount).toEqual(golden.csvImport.amountFlags.map((a) => `AMOUNT_CHANGED:${a.postId}:${a.month}`).sort())
+    for (const a of golden.csvImport.amountFlags) {
+      const f = flags.find((x) => x.key === `AMOUNT_CHANGED:${a.postId}:${a.month}`)!
+      const action = f.primary!.action as { newMonthly: number }
+      const post = data.posts.find((p) => p.id === a.postId)!
+      const factor = post.schedule.type === 'monthly' ? 1 : 12 / post.schedule.months.length
+      expect(action.newMonthly).toBe(Math.round(toOre(a.actual) / factor))
+    }
+    expect(flags.filter((f) => f.type === 'UNEXPECTED_CHARGE').map((f) => f.key))
+      .toEqual(golden.csvImport.unexpectedMonthFlags.map((u) => `UNEXPECTED_CHARGE:${u.postId}:${u.month}`))
+    const inbox = flags.find((f) => f.type === 'INBOX')
+    expect(inbox?.title).toContain(String(golden.csvImport.needsReview))
+    expect(flags.filter((f) => f.type === 'TRANSFER_SETUP_MISMATCH')).toEqual([])
+    expect(flags.filter((f) => f.type === 'POOL_CONTROL')).toEqual([])
+  })
+
+  it('10. scenarie: Santander-ændring → ret overførsel → væk', () => {
+    const a = golden.csvImport.amountFlags.find((x) => x.postId === 'bil-afbetaling-santander')!
+    const d1 = applyPostChange(imported(), a.postId, toOre(a.actual), a.month, { mode: 'rule' })
+    close(expectedTransfer(d1, 'ida-bil-afbetaling', a.month), a.actual, 'skal være efter ændring')
+    const f1 = computeFlags(d1, TODAY, ADMIN)
+    expect(f1.filter((f) => f.type === 'TRANSFER_SETUP_MISMATCH').map((f) => f.key.split(':')[1])).toEqual(['ida-bil-afbetaling'])
+    expect(f1.some((f) => f.key === `AMOUNT_CHANGED:${a.postId}:${a.month}`)).toBe(false)
+    expect(f1.filter((f) => f.type === 'POOL_CONTROL')).toEqual([])
+    const d2 = addBankVersion(d1, 'ida-bil-afbetaling', a.month, a.actual)
+    expect(computeFlags(d2, TODAY, ADMIN).filter((f) => f.type === 'TRANSFER_SETUP_MISMATCH')).toEqual([])
   })
 })

@@ -3,6 +3,7 @@ import type { BudgetData, Month } from '../types'
 import { getToday } from '../engine/today'
 import { latestCsvDate, latestActualBalance, modelledMonthEnd } from '../engine/balance'
 import { useData } from './DataContext'
+import { computeFlags } from '../engine/flags'
 
 /** Den valgte måned i topbaren. */
 export interface MonthState {
@@ -42,4 +43,14 @@ function basics(data: BudgetData) {
     sortedLines: [...data.transferLines].sort((a, b) => a.order - b.order),
     sortedCategories: [...data.categories].sort((a, b) => a.order - b.order),
   }
+}
+
+/** Handlingslisten for den aktuelle bruger. */
+export function useFlags() {
+  const { data, connection } = useData()
+  const today = useToday()
+  return useMemo(
+    () => computeFlags(data, today, { role: connection.role, personId: connection.personId }),
+    [data, today, connection.role, connection.personId],
+  )
 }

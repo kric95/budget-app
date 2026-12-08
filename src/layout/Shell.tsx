@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Upload } from 'lucide-react'
 import { useData } from '../state/DataContext'
-import { MonthContext } from '../state/useDerived'
+import { MonthContext, useFlags } from '../state/useDerived'
+import { DialogsProvider } from '../features/Dialogs'
 import { useRoute, navigate } from '../router/hashRouter'
 import { getToday } from '../engine/today'
 import { monthOf } from '../engine/months'
@@ -18,12 +19,18 @@ export function Shell() {
   const monthState = useMemo(() => ({ month, setMonth }), [month])
   const routes = routesFor(viewer)
   const inboxCount = data.transactions.filter((t) => t.status === 'needs-review').length
-  const badgeFor = (p: string) => (p === '/indbakke' && inboxCount > 0 ? <Badge>{inboxCount}</Badge> : null)
+  const flags = useFlags()
+  const urgent = flags.filter((f) => f.severity === 'error' || f.severity === 'action').length
+  const badgeFor = (p: string) =>
+    p === '/indbakke' && inboxCount > 0 ? <Badge>{inboxCount}</Badge>
+      : p === '/' && urgent > 0 ? <Badge tone={flags.some((f) => f.severity === 'error') ? 'danger' : undefined}>{urgent}</Badge>
+        : null
   const bottom = (viewer ? BOTTOM_VIEWER : BOTTOM_ADMIN).map((p) => routes.find((r) => r.path === p)!).filter(Boolean)
   const Page = route.page
 
   return (
     <MonthContext.Provider value={monthState}>
+      <DialogsProvider>
       <div className="app">
         <aside className="sidebar" aria-label="Hovedmenu">
           <div className="sidebar-brand">
@@ -94,6 +101,7 @@ export function Shell() {
           <p>Genindlæs for at se de nyeste data. Din seneste ændring er ikke gemt.</p>
         </Modal>
       </div>
+      </DialogsProvider>
     </MonthContext.Provider>
   )
 }

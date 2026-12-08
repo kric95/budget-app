@@ -1,5 +1,7 @@
 // Rene handlinger: (data, args) => nyData. Flere kommer i Fase 4–5 (PLAN.md 8.2).
-import type { Allocation, BudgetData, Month, PersonId, Rule } from '../types'
+import type { Allocation, BudgetData, Correction, Month, PersonId, PoolAnchor, Post, Rule } from '../types'
+import { formatOre, toOre } from '../engine/money'
+import { poolBudget } from '../engine/budget'
 import { applyImport, type ImportPlan } from '../engine/matching'
 
 export interface Action {
@@ -73,3 +75,82 @@ export function updateRule(data: BudgetData, rule: Rule): BudgetData {
 export function deleteRule(data: BudgetData, ruleId: string): BudgetData {
   return { ...data, rules: data.rules.filter((r) => r.id !== ruleId) }
 }
+
+// ---------- Fase 5: ændringer (PLAN.md 8.2) ----------
+
+function sortByFrom<T extends { from: string }>(xs: T[]): T[] {
+  return [...xs].sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0))
+}
+
+/** Indsæt eller erstat en "sat op i banken"-version. `amount` i kroner. */
+export function addBankVersion(data: BudgetData, lineId: string, from: Month, amount: number, note?: string): BudgetData {
+  return {
+    ...data,
+    transferLines: data.transferLines.map((l) =>
+      l.id === lineId
+        ? { ...l, bankAmounts: sortByFrom([...l.bankAmounts.filter((v) => v.from !== from), { from, amount, ...(note ? { note } : {}) }]) }
+        : l,
+    ),
+  }
+}
+
+export class ActionError extends Error {}
+
+/** Opret eller erstat en aftale. Summen skal = puljens budget i `from`. */
+export function setAnchor(data: BudgetData, poolId: string, anchor: PoolAnchor): BudgetData {
+  const sum = Object.values(anchor.amounts).reduce((s, v) => s + toOre(v), 0)
+  const budget = poolBudget(data, poolId, anchor.from)
+  if (sum !== budget) throw new ActionError(`Aftalen giver ${formatOre(sum)}, men budgettet er ${formatOre(budget)}`)
+  const shares = Object.values(anchor.changeShares).reduce((s, v) => s + v, 0)
+  if (Math.abs(shares - 1) > 1e-9) throw new ActionError('Andelene skal give 100 % tilsammen')
+  return {
+    ...data,
+    pools: data.pools.map((p) => (p.id === poolId ? { ...p, anchors: sortByFrom([...p.anchors.filter((a) => a.from !== anchor.from), anchor]) } : p)),
+  }
+}
+
+export function addPost(data: BudgetData, post: Post): BudgetData {
+  return { ...data, posts: [...data.posts, post] }
+}
+
+export function updatePost(data: BudgetData, postId: string, patch: Partial<Omit<Post, 'id' | 'amounts'>>): BudgetData {
+  return { ...data, posts: data.posts.map((p) => (p.id === postId ? { ...p, ...patch } : p)) }
+}
+
+export function archivePost(data: BudgetData, postId: string, archived = true): BudgetData {
+  return updatePost(data, postId, { archived })
+}
+
+export function addCorrection(data: BudgetData, c: Correction): BudgetData {
+  return { ...data, corrections: [...data.corrections, c] }
+}
+
+export function settleCorrection(data: BudgetData, correctionId: string, settled = true): BudgetData {
+  return { ...data, corrections: data.corrections.map((c) => (c.id === correctionId ? { ...c, settled } : c)) }
+}
+
+export function deleteCorrection(data: BudgetData, correctionId: string): BudgetData {
+  return { ...data, corrections: data.corrections.filter((c) => c.id !== correctionId) }
+}
+
+export function dismissFlag(data: BudgetData, key: string): BudgetData {
+  return data.dismissedFlags.includes(key) ? data : { ...data, dismissedFlags: [...data.dismissedFlags, key] }
+}
+
+export function undismissAll(data: BudgetData): BudgetData {
+  return { ...data, dismissedFlags: [] }
+}
+
+/** Flyt alle allocations for en post fra én måned til en anden (fx realkredit nov → dec). */
+export function moveAllocations(data: BudgetData, postId: string, from: Month, to: Month): BudgetData {
+  return {
+    ...data,
+    transactions: data.transactions.map((t) =>
+      t.allocations.some((a) => a.kind === 'post' && a.postId === postId && a.month === from)
+        ? { ...t, allocations: t.allocations.map((a) => (a.kind === 'post' && a.postId === postId && a.month === from ? { ...a, month: to } : a)) }
+        : t,
+    ),
+  }
+}
+
+export { applyPostChange } from '../engine/changes'

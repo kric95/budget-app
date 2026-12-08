@@ -1,14 +1,15 @@
 import { useMemo, useState } from 'react'
-import { CheckCircle2 } from 'lucide-react'
+import { AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { useData } from '../state/DataContext'
-import { useBasics, useSelectedMonth, useToday } from '../state/useDerived'
+import { useBasics, useFlags, useSelectedMonth, useToday } from '../state/useDerived'
+import { useDialogs } from '../features/Dialogs'
 import { addMonths, formatDate, formatMonth, monthName, yearOf } from '../engine/months'
 import { formatOre } from '../engine/money'
 import { expectedToDate } from '../engine/budget'
 import { paidCategoryToDate } from '../engine/paid'
 import { openCorrections, transferStatus } from '../engine/transfers'
 import type { Month } from '../types'
-import { Card, CardHeader, Dot, ProgressBar, StatTile, StatusChip, Table, Tabs, transferStatusLabel } from '../ui'
+import { ActionCard, Button, Card, CardHeader, Dot, ProgressBar, StatTile, StatusChip, Table, Tabs, transferStatusLabel } from '../ui'
 
 export default function Overview() {
   const { data } = useData()
@@ -16,6 +17,16 @@ export default function Overview() {
   const today = useToday()
   const b = useBasics()
   const [tab, setTab] = useState<'this' | 'next'>('this')
+  const { connection } = useData()
+  const viewer = connection.role === 'viewer'
+  const flags = useFlags()
+  const { runFlagAction } = useDialogs()
+  const [showAll, setShowAll] = useState(false)
+  const attention = flags.filter((f) => f.severity !== 'info').length
+  const infoCount = flags.length - attention
+  const primaryFlags = flags.filter((f) => f.severity !== 'info')
+  const shownFlags = showAll ? flags : primaryFlags.slice(0, 6)
+  const hidden = flags.length - shownFlags.length
   const shownMonth = tab === 'this' ? month : addMonths(month, 1)
 
   // Nøgletal
@@ -38,13 +49,40 @@ export default function Overview() {
 
   return (
     <div className="stack">
-      <div className="alert alert-ok" role="status">
-        <CheckCircle2 aria-hidden />
-        <div>
+      {attention === 0 ? (
+        <div className="alert alert-ok" role="status">
+          <CheckCircle2 aria-hidden />
           <strong>Alt er i orden – overførslerne passer til budgettet.</strong>
-          <div className="small">Handlingslisten ("Det skal du gøre") kommer i en senere version.</div>
         </div>
-      </div>
+      ) : (
+        <div className={`alert ${flags.some((f) => f.severity === 'error') ? 'alert-error' : 'alert-warning'}`} role="status">
+          <AlertTriangle aria-hidden />
+          <strong>{attention === 1 ? '1 ting kræver din opmærksomhed' : `${attention} ting kræver din opmærksomhed`}</strong>
+        </div>
+      )}
+
+      {shownFlags.length > 0 && (
+        <section className="stack-sm" aria-labelledby="todo">
+          <h2 id="todo" style={{ fontSize: 18 }}>{viewer ? 'Det skal du være opmærksom på' : 'Det skal du gøre'}</h2>
+          {shownFlags.map((f) => (
+            <ActionCard
+              key={f.key}
+              severity={f.severity}
+              title={f.title}
+              body={f.body}
+              primary={f.primary && { label: f.primary.label, onClick: () => runFlagAction(f.primary!.action) }}
+              secondary={f.secondary && { label: f.secondary.label, onClick: () => runFlagAction(f.secondary!.action) }}
+            />
+          ))}
+          {(hidden > 0 || showAll) && (
+            <div>
+              <Button size="sm" variant="ghost" onClick={() => setShowAll((v) => !v)}>
+                {showAll ? 'Vis færre' : `Vis alle (${hidden} mere${infoCount ? ', inkl. info' : ''})`}
+              </Button>
+            </div>
+          )}
+        </section>
+      )}
 
       <div className="tiles">
         {b.latestBalance ? (

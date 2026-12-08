@@ -1,6 +1,6 @@
 import type { BudgetData, ISODate, Month, Transaction } from '../types'
 import { toOre, type Ore } from './money'
-import { addMonths, monthOf, monthRange } from './months'
+import { addMonths, daysInMonth, makeDate, monthDiff, monthOf, monthRange } from './months'
 import { actualTransfer } from './transfers'
 import { paid } from './paid'
 
@@ -70,4 +70,41 @@ export function latestCsvDate(data: BudgetData): ISODate | null {
   let last: ISODate | null = null
   for (const t of data.transactions) if (t.source === 'nordea-csv' && (last === null || t.date > last)) last = t.date
   return last
+}
+
+export interface Timing {
+  /** Dag i måneden. */
+  day: number
+  /** Antal måneder posteringen kommer FØR den måned, den tæller for (0 eller 1). */
+  monthOffset: number
+}
+
+/** Lært timing ud fra seneste CSV-allocation, der opfylder `pick` – PLAN.md 5.7c. */
+function learnTiming(data: BudgetData, pick: (a: Transaction['allocations'][number]) => boolean): Timing | null {
+  let best: { date: string; seq: number; t: Timing } | null = null
+  for (const tx of data.transactions) {
+    if (tx.source !== 'nordea-csv') continue
+    for (const a of tx.allocations) {
+      if (!pick(a)) continue
+      if (!best || tx.date > best.date || (tx.date === best.date && tx.seq > best.seq)) {
+        const offset = Math.max(0, Math.min(1, monthDiff(monthOf(tx.date), a.month)))
+        best = { date: tx.date, seq: tx.seq, t: { day: Number(tx.date.slice(8, 10)), monthOffset: offset } }
+      }
+    }
+  }
+  return best?.t ?? null
+}
+
+export function postTiming(data: BudgetData, postId: string): Timing | null {
+  return learnTiming(data, (a) => a.kind === 'post' && a.postId === postId)
+}
+
+export function lineTiming(data: BudgetData, lineId: string): Timing | null {
+  return learnTiming(data, (a) => a.kind === 'transferLine' && a.lineId === lineId)
+}
+
+/** Forventet dato for en hændelse, der tæller for måned m. */
+export function expectedDate(m: Month, t: Timing): ISODate {
+  const dm = addMonths(m, -t.monthOffset)
+  return makeDate(dm, Math.min(t.day, daysInMonth(dm)))
 }

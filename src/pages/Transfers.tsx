@@ -1,4 +1,8 @@
 import { useMemo } from 'react'
+import { CheckCircle2, Landmark, Plus, Trash2 } from 'lucide-react'
+import { useDialogs } from '../features/Dialogs'
+import { deleteCorrection, settleCorrection } from '../state/actions'
+import { addMonths } from '../engine/months'
 import { useData } from '../state/DataContext'
 import { useBasics, useSelectedMonth, useToday } from '../state/useDerived'
 import { actualTransfer, transferStatus } from '../engine/transfers'
@@ -6,12 +10,13 @@ import { anchorRuleText, activeAnchor, poolAmountsByPerson, expectedTransfer } f
 import { yearSettlement } from '../engine/settlement'
 import { formatKr, formatOre, toOre } from '../engine/money'
 import { formatMonth, formatMonthShort, monthName, yearMonths, yearOf } from '../engine/months'
-import { Card, CardHeader, StatusChip, transferStatusLabel } from '../ui'
+import { Button, Card, CardHeader, StatusChip, transferStatusLabel } from '../ui'
 
 const MONTH_LETTERS = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec']
 
 export default function Transfers() {
-  const { data } = useData()
+  const { data, canEdit, dispatch } = useData()
+  const { openBankUpdate, openAnchorEditor, openCorrection } = useDialogs()
   const { month } = useSelectedMonth()
   const today = useToday()
   const b = useBasics()
@@ -42,6 +47,12 @@ export default function Transfers() {
                     <div style={{ marginTop: 8 }}>
                       <StatusChip tone={l.tone}>{l.label}</StatusChip>
                     </div>
+                    {canEdit && (
+                      <Button size="sm" variant={s.kind === 'fix' ? 'primary' : 'ghost'} icon={<Landmark size={14} />} style={{ marginTop: 12 }}
+                        onClick={() => openBankUpdate({ lineId: line.id, amount: s.expected, from: month })}>
+                        Rettet i banken…
+                      </Button>
+                    )}
                   </Card>
                 )
               })}
@@ -124,6 +135,11 @@ export default function Transfers() {
                   <span className="muted">pr. md. i {monthName(month)}</span>
                 </div>
                 {a && <div className="small muted" style={{ marginTop: 2 }}>{anchorRuleText(data, a)}</div>}
+                {canEdit && (
+                  <Button size="sm" variant="ghost" style={{ marginTop: 8 }} onClick={() => openAnchorEditor({ poolId: pool.id, from: month })}>
+                    Ny aftale fra…
+                  </Button>
+                )}
                 <details style={{ marginTop: 8 }}>
                   <summary className="small">Aftaler ({history.length})</summary>
                   <ol className="timeline" style={{ marginTop: 8 }}>
@@ -151,7 +167,9 @@ export default function Transfers() {
       </Card>
 
       <Card>
-        <CardHeader title="Engangsudligninger" />
+        <CardHeader title="Engangsudligninger">
+          {canEdit && <Button size="sm" icon={<Plus size={14} />} onClick={() => openCorrection(addMonths(month, 1))}>Ny udligning</Button>}
+        </CardHeader>
         {data.corrections.length === 0 ? (
           <p className="card-body muted">Ingen engangsudligninger. De bruges, når nogen skal overføre ekstra eller mindre én måned.</p>
         ) : (
@@ -160,6 +178,20 @@ export default function Transfers() {
               <li key={c.id}>
                 <strong>{b.personName(c.personId)}</strong> overfører {formatKr(Math.abs(c.amount))} {c.amount >= 0 ? 'ekstra' : 'mindre'} i {formatMonth(c.month)}
                 <span className="small muted"> · {c.reason}{c.settled ? ' · afregnet' : ''}</span>
+                {canEdit && (
+                  <span className="row" style={{ display: 'inline-flex', marginLeft: 8, gap: 4 }}>
+                    {!c.settled && (
+                      <Button size="sm" variant="ghost" icon={<CheckCircle2 size={14} />}
+                        onClick={() => dispatch({ message: 'Udligning afregnet', apply: (d) => settleCorrection(d, c.id) })}>
+                        Afregnet
+                      </Button>
+                    )}
+                    <button className="btn btn-ghost icon-btn" aria-label="Slet udligning"
+                      onClick={() => dispatch({ message: `Udligning slettet: ${c.reason}`, apply: (d) => deleteCorrection(d, c.id) })}>
+                      <Trash2 size={14} />
+                    </button>
+                  </span>
+                )}
               </li>
             ))}
           </ul>

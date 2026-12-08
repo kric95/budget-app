@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { Pencil, Settings2 } from 'lucide-react'
 import type { Post } from '../types'
 import { useData } from '../state/DataContext'
 import { useBasics } from '../state/useDerived'
@@ -5,7 +7,11 @@ import { chargeFactor, expectedCharge } from '../engine/budget'
 import { paid } from '../engine/paid'
 import { formatKr, formatOre } from '../engine/money'
 import { formatMonthShort, yearMonths } from '../engine/months'
-import { Badge, Dot, Drawer, scheduleLabel } from '../ui'
+import { Badge, Button, Dot, Drawer, scheduleLabel } from '../ui'
+import { monthOf } from '../engine/months'
+import { getToday } from '../engine/today'
+import { useDialogs } from './Dialogs'
+import { PostSettingsForm } from './PostSettingsForm'
 
 const FLAG_MODE: Record<Post['flagMode'], string> = {
   exact: 'Præcist beløb (advar ved afvigelse over 1 kr.)',
@@ -14,9 +20,13 @@ const FLAG_MODE: Record<Post['flagMode'], string> = {
 }
 
 export function PostDrawer({ post, year, onClose }: { post: Post | null; year: number; onClose: () => void }) {
-  const { data } = useData()
+  const { data, canEdit } = useData()
   const b = useBasics()
-  if (!post) return <Drawer open={false} onClose={onClose} title="">{null}</Drawer>
+  const { openWizard } = useDialogs()
+  const [editing, setEditing] = useState(false)
+  if (!post) return null
+  // Vis altid den nyeste udgave af posten
+  post = data.posts.find((p) => p.id === post!.id) ?? post
   const cat = b.categoryById.get(post.categoryId)
   const pool = b.poolById.get(post.poolId)
   const versions = [...post.amounts].sort((a, b) => (a.from < b.from ? 1 : -1))
@@ -36,6 +46,11 @@ export function PostDrawer({ post, year, onClose }: { post: Post | null; year: n
           {post.archived && <Badge tone="neutral">Ophørt</Badge>}
         </div>
         {post.note && <p className="muted">{post.note}</p>}
+        {canEdit && (
+          <Button variant="primary" block icon={<Pencil size={16} />} onClick={() => { const id = post!.id; onClose(); openWizard({ postId: id, from: monthOf(getToday()) }) }}>
+            Ændr beløb
+          </Button>
+        )}
 
         <section>
           <h3 style={{ marginBottom: 8 }}>Beløbshistorik</h3>
@@ -87,14 +102,20 @@ export function PostDrawer({ post, year, onClose }: { post: Post | null; year: n
         </section>
 
         <section>
-          <h3 style={{ marginBottom: 8 }}>Indstillinger</h3>
-          <dl className="kv-list">
-            <dt>Trækkes</dt><dd>{scheduleLabel(post)}{chargeFactor(post) !== 1 ? ` (${chargeFactor(post)} mdr. ad gangen)` : ''}</dd>
-            <dt>Advarsler</dt><dd>{FLAG_MODE[post.flagMode]}{post.flagMode === 'tolerance' && post.tolerancePct !== undefined ? ` ±${post.tolerancePct} %` : ''}</dd>
-            <dt>Fordeling</dt><dd>{pool?.name ?? post.poolId}</dd>
-            <dt>Status</dt><dd>{post.archived ? 'Ophørt' : 'Aktiv'}</dd>
-          </dl>
-          <p className="small muted" style={{ marginTop: 8 }}>Redigering kommer i en senere version.</p>
+          <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+            <h3>Indstillinger</h3>
+            {canEdit && !editing && <Button size="sm" variant="ghost" icon={<Settings2 size={16} />} onClick={() => setEditing(true)}>Rediger</Button>}
+          </div>
+          {editing ? (
+            <PostSettingsForm post={post} onDone={() => setEditing(false)} />
+          ) : (
+            <dl className="kv-list">
+              <dt>Trækkes</dt><dd>{scheduleLabel(post)}{chargeFactor(post) !== 1 ? ` (${chargeFactor(post)} mdr. ad gangen)` : ''}</dd>
+              <dt>Advarsler</dt><dd>{FLAG_MODE[post.flagMode]}{post.flagMode === 'tolerance' && post.tolerancePct !== undefined ? ` ±${post.tolerancePct} %` : ''}</dd>
+              <dt>Fordeling</dt><dd>{pool?.name ?? post.poolId}</dd>
+              <dt>Status</dt><dd>{post.archived ? 'Ophørt' : 'Aktiv'}</dd>
+            </dl>
+          )}
         </section>
       </div>
     </Drawer>
