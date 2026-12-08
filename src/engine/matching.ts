@@ -73,7 +73,14 @@ export interface Categorization {
 
 /** Kører reglerne på én postering – PLAN.md 6.3. */
 export function categorize(data: BudgetData, tx: TxLike): Categorization {
-  const cands = candidateRules(data, tx)
+  // Regler med samme mål tæller som én kandidat
+  const seenTargets = new Set<string>()
+  const cands = candidateRules(data, tx).filter((r) => {
+    const k = targetKey(r.target)
+    if (seenTargets.has(k)) return false
+    seenTargets.add(k)
+    return true
+  })
   let chosen: Rule | undefined
   if (cands.length === 1) chosen = cands[0]
   else if (cands.length > 1 && cands.every((r) => r.target.kind === 'post')) {
@@ -235,7 +242,7 @@ export function suggestToken(text: string): string {
   }
 }
 
-function targetKey(t: RuleTarget): string {
+export function targetKey(t: RuleTarget): string {
   switch (t.kind) {
     case 'post': return `post:${t.postId}`
     case 'transferLine': return `line:${t.lineId}`
@@ -266,4 +273,26 @@ export function proposeRule(data: BudgetData, tx: TxLike, target: RuleTarget, to
     match.amountMax = Math.round(a * 1.25)
   }
   return { rule: { id: newId('r'), match, target, source: 'learned', createdAt: today }, conflictsWith: conflict }
+}
+
+function rangesOverlap(a: Rule['match'], b: Rule['match']): boolean {
+  const aMin = a.amountMin ?? 0, aMax = a.amountMax ?? Infinity
+  const bMin = b.amountMin ?? 0, bMax = b.amountMax ?? Infinity
+  return aMin <= bMax && bMin <= aMax
+}
+
+/**
+ * Lærte regler, som en ny lært regel erstatter: samme retning, samme tekst og overlappende beløb.
+ * Regler fra start og manuelle regler røres ikke.
+ */
+export function supersededRules(data: BudgetData, rule: Rule): Rule[] {
+  const toks = new Set(rule.match.textContains.map(norm))
+  return data.rules.filter(
+    (r) =>
+      r.id !== rule.id &&
+      r.source === 'learned' &&
+      r.match.direction === rule.match.direction &&
+      r.match.textContains.some((t) => toks.has(norm(t))) &&
+      rangesOverlap(r.match, rule.match),
+  )
 }

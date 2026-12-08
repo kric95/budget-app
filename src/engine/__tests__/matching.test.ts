@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { categorize, planImport, proposeRule, suggestToken, suggestions } from '../matching'
+import { allocateTransaction } from '../../state/actions'
 import type { Rule } from '../../types'
 import { makeData, makeLine, makePool, makePost } from './helpers'
 
@@ -83,5 +84,28 @@ describe('matching', () => {
     const q = proposeRule(data(), { date: '2030-12-01', amount: -50, text: 'NY BUTIK 123456' }, { kind: 'post', postId: 'el' }, '2030-12-03')
     expect(q.conflictsWith).toBeUndefined()
     expect(q.rule.match).toEqual({ textContains: ['NY BUTIK'], direction: 'out' })
+  })
+
+  it('flere regler med samme mål tæller som én', () => {
+    const d = data()
+    d.rules.push({ id: 'dup', match: { textContains: ['TRYG A/S'], direction: 'out' }, target: { kind: 'post', postId: 'indbo' }, source: 'learned' })
+    expect(categorize(d, { date: '2030-12-01', amount: -311.79, text: 'TRYG A/S' }).allocations[0]).toMatchObject({ postId: 'indbo' })
+  })
+
+  it('"Husk" erstatter tidligere lærte regler med samme tekst – nyeste valg vinder', () => {
+    let d = data()
+    d.transactions.push({ id: 'tx', date: '2030-12-01', amount: -880.81, text: 'ADM A/S,', balance: 1, source: 'nordea-csv', seq: 1, allocations: [], status: 'needs-review' })
+    const tx = { date: '2030-12-01', amount: -880.81, text: 'ADM A/S,' }
+    const pick = (postId: string) => {
+      const rule = proposeRule(d, tx, { kind: 'post', postId }, '2030-12-03').rule
+      d = allocateTransaction(d, 'tx', [{ kind: 'post', postId, amount: -880.81, month: '2030-12' }], rule)
+    }
+    pick('indbo'); pick('el'); pick('indbo'); pick('el')
+    const learned = d.rules.filter((r) => r.source === 'learned')
+    expect(learned).toHaveLength(1)
+    expect(learned[0].target).toEqual({ kind: 'post', postId: 'el' })
+    expect(categorize(d, tx).allocations[0]).toMatchObject({ postId: 'el' })
+    // Regler fra start røres ikke
+    expect(d.rules.filter((r) => r.source === 'seed')).toHaveLength(6)
   })
 })

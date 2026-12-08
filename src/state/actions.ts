@@ -2,7 +2,7 @@
 import type { Allocation, BudgetData, Correction, Month, PersonId, PoolAnchor, Post, Rule } from '../types'
 import { formatOre, toOre } from '../engine/money'
 import { poolBudget } from '../engine/budget'
-import { applyImport, type ImportPlan } from '../engine/matching'
+import { applyImport, supersededRules, type ImportPlan } from '../engine/matching'
 
 export interface Action {
   /** Kort dansk commit-besked. */
@@ -44,8 +44,14 @@ export function allocateTransaction(data: BudgetData, txId: string, allocations:
     ...data,
     transactions: data.transactions.map((t) => (t.id === txId ? { ...t, allocations, status: 'confirmed' } : t)),
     corrections: settle.size ? data.corrections.map((c) => (settle.has(c.id) ? { ...c, settled: true } : c)) : data.corrections,
-    rules: rememberRule ? [...data.rules, rememberRule] : data.rules,
+    rules: rememberRule ? withLearnedRule(data, rememberRule) : data.rules,
   }
+}
+
+/** Tilføj en lært regel; den erstatter tidligere lærte regler med samme tekst og overlappende beløb. */
+export function withLearnedRule(data: BudgetData, rule: Rule): Rule[] {
+  const old = new Set(supersededRules(data, rule).map((r) => r.id))
+  return [...data.rules.filter((r) => !old.has(r.id)), rule]
 }
 
 export function clearAllocation(data: BudgetData, txId: string): BudgetData {
