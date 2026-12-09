@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { InfoTip, type GlossaryTerm } from './InfoTip'
 
 export interface Column<T> {
   key: string
@@ -7,6 +8,8 @@ export interface Column<T> {
   render: (row: T) => ReactNode
   /** Skjul i mobilens kortliste. */
   hideOnMobile?: boolean
+  /** Forklaring (ⓘ) ved overskriften. */
+  info?: GlossaryTerm
 }
 
 interface TableProps<T> {
@@ -32,7 +35,7 @@ export function Table<T>({ columns, rows, rowKey, onRowClick, mobileTitle, empty
           <thead>
             <tr>
               {columns.map((c) => (
-                <th key={c.key} className={c.align === 'right' ? 'r' : undefined} scope="col">{c.header}</th>
+                <th key={c.key} className={c.align === 'right' ? 'r' : undefined} scope="col">{c.header}{c.info && <InfoTip term={c.info} />}</th>
               ))}
             </tr>
           </thead>

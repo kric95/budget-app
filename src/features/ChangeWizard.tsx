@@ -115,7 +115,9 @@ export function ChangeWizard({ input, onClose }: { input: WizardInput; onClose: 
       },
     })
     const changed = preview.p.lines.some((l) => l.after !== l.bankNow)
-    toast(changed ? 'Gemt. Overblikket viser nu, hvilke overførsler der skal rettes i banken.' : 'Gemt.')
+    toast(changed
+      ? 'Budgettet er opdateret. Næste skridt: Overblik → trin 4 "Overførsler" viser, hvilken fast overførsel der skal rettes i netbanken.'
+      : 'Budgettet er opdateret. Overførslerne passer stadig – der er ikke mere at gøre.')
     onClose()
   }
 

@@ -83,9 +83,12 @@ export function transferStatus(
   const bank = bankAmount(line, m)
   const rec = received(data, line.id, m)
   const base = { expected, bank, received: rec }
+  // Allerede modtaget: vurdér det modtagne beløb (den faste overførsel kan først rettes fra næste måned)
+  if (rec !== null) {
+    if (rec === bank && rec === expected) return { ...base, kind: 'received', diff: 0 }
+    return { ...base, kind: 'differs', diff: rec - (rec !== bank ? bank : expected) }
+  }
   if (expected !== bank) return { ...base, kind: 'fix', diff: expected - bank }
-  if (rec !== null && rec !== bank) return { ...base, kind: 'differs', diff: rec - bank }
-  if (rec !== null) return { ...base, kind: 'received', diff: 0 }
   if (m < data.settings.importStartDate.slice(0, 7)) return { ...base, kind: 'assumed', diff: 0 }
   const cur = today.slice(0, 7)
   const covered = lastCsvDate !== null && lastCsvDate >= `${m}-05`

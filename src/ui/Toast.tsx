@@ -19,7 +19,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     (text, action) => {
       const id = next.current++
       setItems((xs) => [...xs.slice(-2), { id, text, action }])
-      setTimeout(() => remove(id), 4000)
+      setTimeout(() => remove(id), Math.max(4000, Math.min(9000, text.length * 70)))
     },
     [remove],
   )

@@ -10,7 +10,7 @@ import { anchorRuleText, activeAnchor, poolAmountsByPerson, expectedTransfer } f
 import { yearSettlement } from '../engine/settlement'
 import { formatKr, formatOre, toOre } from '../engine/money'
 import { formatMonth, formatMonthShort, monthName, yearMonths, yearOf } from '../engine/months'
-import { Button, Card, CardHeader, StatusChip, transferStatusLabel } from '../ui'
+import { Button, Card, CardHeader, InfoTip, StatusChip, transferStatusLabel } from '../ui'
 
 const MONTH_LETTERS = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec']
 
@@ -39,9 +39,9 @@ export default function Transfers() {
                   <Card key={line.id} className="card-pad line-card">
                     <div className="tile-label">{line.name}</div>
                     <div className="tile-value">{formatOre(s.expected)}</div>
-                    <div className="tile-sub">Skal være i {monthName(month)}</div>
+                    <div className="tile-sub">Skal være i {monthName(month)}<InfoTip term="Skal være" /></div>
                     <div className="row small" style={{ justifyContent: 'space-between', marginTop: 12 }}>
-                      <span className="muted">Sat op i banken</span>
+                      <span className="muted">Sat op i banken<InfoTip term="Sat op i banken" /></span>
                       <span className="num">{formatOre(s.bank)}</span>
                     </div>
                     <div style={{ marginTop: 8 }}>
@@ -50,7 +50,7 @@ export default function Transfers() {
                     {canEdit && (
                       <Button size="sm" variant={s.kind === 'fix' ? 'primary' : 'ghost'} icon={<Landmark size={14} />} style={{ marginTop: 12 }}
                         onClick={() => openBankUpdate({ lineId: line.id, amount: s.expected, from: month })}>
-                        Rettet i banken…
+                        {s.kind === 'fix' ? 'Registrér nyt beløb…' : 'Ændret i banken?'}
                       </Button>
                     )}
                   </Card>
@@ -118,7 +118,7 @@ export default function Transfers() {
       </Card>
 
       <Card>
-        <CardHeader title="Fordelingsregler" />
+        <CardHeader title={<>Fordelingsregler<InfoTip term="Fordeling" /></>} />
         <div className="card-body pool-grid">
           {data.pools.map((pool) => {
             const a = activeAnchor(pool, month)
@@ -167,7 +167,7 @@ export default function Transfers() {
       </Card>
 
       <Card>
-        <CardHeader title="Engangsudligninger">
+        <CardHeader title={<>Engangsudligninger<InfoTip term="Engangsudligning" /></>}>
           {canEdit && <Button size="sm" icon={<Plus size={14} />} onClick={() => openCorrection(addMonths(month, 1))}>Ny udligning</Button>}
         </CardHeader>
         {data.corrections.length === 0 ? (

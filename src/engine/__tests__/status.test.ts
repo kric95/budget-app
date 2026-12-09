@@ -33,6 +33,11 @@ describe('transferStatus', () => {
     d.transactions[0].allocations[0].amount = 90
     expect(transferStatus(d, d.transferLines[0], '2030-12', '2030-12-10', '2030-12-01')).toMatchObject({ kind: 'differs', diff: -1000 })
   })
+  it('modtaget men budgettet er ændret bagefter → afviger (ikke "skal rettes")', () => {
+    const d = data(40) // sat op 40, skal være 50
+    d.transactions.push(tx('t2', '2030-12-01', 40, [{ kind: 'transferLine', lineId: 'lb', amount: 40, month: '2030-12' }]))
+    expect(transferStatus(d, d.transferLines[1], '2030-12', '2030-12-10', '2030-12-01')).toMatchObject({ kind: 'differs', diff: -1000 })
+  })
   it('ikke modtaget kræver at importen dækker måneden', () => {
     expect(transferStatus(data(), la(), '2030-12', '2030-12-10', '2030-12-06').kind).toBe('missing')
     expect(transferStatus(data(), la(), '2030-12', '2030-12-10', '2030-12-03').kind).toBe('pending')

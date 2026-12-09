@@ -80,6 +80,16 @@ export default function Budget() {
       render: (r: (typeof archived)[number]) => <LastChargeCell post={r.post} lc={r.lc} />,
     },
     { key: 'status', header: 'Status', render: (r: (typeof archived)[number]) => <StatusChip tone={r.status.tone}>{r.status.label}</StatusChip> },
+    ...(canEdit
+      ? [{
+          key: 'edit', header: '',
+          render: (r: (typeof archived)[number]) => (
+            <Button size="sm" variant="secondary" onClick={(e) => { e.stopPropagation(); openWizard({ postId: r.post.id, from: monthOf(today) }) }}>
+              Ændr beløb
+            </Button>
+          ),
+        }]
+      : []),
   ]
 
   return (

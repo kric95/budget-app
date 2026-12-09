@@ -1,6 +1,6 @@
 import type { BudgetData, Month, Pool, PoolAnchor, PersonId } from '../types'
 import { toOre, roundKrOre, type Ore } from './money'
-import { poolBudget, versionAt } from './budget'
+import { poolBudget, postMonthly, versionAt } from './budget'
 import { addMonths } from './months'
 
 export function findPool(data: BudgetData, poolId: string): Pool | undefined {
@@ -120,4 +120,60 @@ export function anchorRuleText(data: BudgetData, anchor: PoolAnchor): string {
     ? '50/50'
     : shares.map((s) => `${name(s.id)} ${Math.round(s.share * 100)} %`).join(' / ')
   return `Ændringer deles ${split}${rounding}`
+}
+
+export interface ExplainStep {
+  month: Month
+  /** Ændring for linjen (øre). */
+  delta: Ore
+  /** Hvilke udgifter ændrede sig i måneden. */
+  posts: { name: string; old: Ore; new: Ore }[]
+  /** Andel som den linjes person betaler af ændringen (0–1). */
+  share: number
+}
+
+export interface ExplainPool {
+  poolId: string
+  poolName: string
+  anchorFrom: Month
+  anchorNote?: string
+  base: Ore
+  steps: ExplainStep[]
+  total: Ore
+  ruleText: string
+}
+
+/** Hvordan "Skal være" for en overførsel er regnet ud i måned m – pr. fordeling. */
+export function explainExpectedTransfer(data: BudgetData, lineId: string, m: Month): ExplainPool[] {
+  const line = data.transferLines.find((l) => l.id === lineId)
+  const out: ExplainPool[] = []
+  for (const pool of data.pools) {
+    const anchor = activeAnchor(pool, m)
+    if (!anchor) continue
+    let cur = anchorAmountsOre(anchor)
+    const base = cur[lineId]
+    let prevBudget = poolBudget(data, pool.id, anchor.from)
+    const steps: ExplainStep[] = []
+    for (let mm = addMonths(anchor.from, 1); mm <= m; mm = addMonths(mm, 1)) {
+      const b = poolBudget(data, pool.id, mm)
+      const next = applyRuleDelta(data, pool, anchor, cur, b - prevBudget)
+      const d = (next[lineId] ?? 0) - (cur[lineId] ?? 0)
+      if (b !== prevBudget) {
+        const posts = data.posts
+          .filter((p) => p.poolId === pool.id)
+          .map((p) => ({ name: p.name, old: postMonthly(p, addMonths(mm, -1)), new: postMonthly(p, mm) }))
+          .filter((x) => x.old !== x.new)
+        if (d !== 0 || (base !== undefined && posts.length)) steps.push({ month: mm, delta: d, posts, share: line ? anchor.changeShares[line.personId] ?? 0 : 0 })
+      }
+      cur = next
+      prevBudget = b
+    }
+    const total = cur[lineId]
+    if (total === undefined && base === undefined) continue
+    out.push({
+      poolId: pool.id, poolName: pool.name, anchorFrom: anchor.from, anchorNote: anchor.note,
+      base: base ?? 0, steps: steps.filter((s) => s.delta !== 0), total: total ?? 0, ruleText: anchorRuleText(data, anchor),
+    })
+  }
+  return out.filter((p) => p.total !== 0 || p.base !== 0 || p.steps.length)
 }

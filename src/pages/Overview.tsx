@@ -1,15 +1,15 @@
 import { useMemo, useState } from 'react'
-import { AlertTriangle, CheckCircle2 } from 'lucide-react'
+import { CheckCircle2 } from 'lucide-react'
 import { useData } from '../state/DataContext'
 import { useBasics, useFlags, useSelectedMonth, useToday } from '../state/useDerived'
-import { useDialogs } from '../features/Dialogs'
+import { MonthReview } from '../features/MonthReview'
 import { addMonths, formatDate, formatMonth, monthName, yearOf } from '../engine/months'
 import { formatOre } from '../engine/money'
 import { expectedToDate } from '../engine/budget'
 import { paidCategoryToDate } from '../engine/paid'
 import { openCorrections, transferStatus } from '../engine/transfers'
 import type { Month } from '../types'
-import { ActionCard, Button, Card, CardHeader, Dot, ProgressBar, StatTile, StatusChip, Table, Tabs, transferStatusLabel } from '../ui'
+import { ActionCard, Card, CardHeader, Dot, ProgressBar, StatTile, StatusChip, Table, Tabs, transferStatusLabel } from '../ui'
 
 export default function Overview() {
   const { data } = useData()
@@ -20,13 +20,7 @@ export default function Overview() {
   const { connection } = useData()
   const viewer = connection.role === 'viewer'
   const flags = useFlags()
-  const { runFlagAction } = useDialogs()
-  const [showAll, setShowAll] = useState(false)
   const attention = flags.filter((f) => f.severity !== 'info').length
-  const infoCount = flags.length - attention
-  const primaryFlags = flags.filter((f) => f.severity !== 'info')
-  const shownFlags = showAll ? flags : primaryFlags.slice(0, 6)
-  const hidden = flags.length - shownFlags.length
   const shownMonth = tab === 'this' ? month : addMonths(month, 1)
 
   // Nøgletal
@@ -49,41 +43,25 @@ export default function Overview() {
 
   return (
     <div className="stack">
-      {attention === 0 ? (
-        <div className="alert alert-ok" role="status">
-          <CheckCircle2 aria-hidden />
-          <strong>Alt er i orden – overførslerne passer til budgettet.</strong>
-        </div>
-      ) : (
-        <div className={`alert ${flags.some((f) => f.severity === 'error') ? 'alert-error' : 'alert-warning'}`} role="status">
-          <AlertTriangle aria-hidden />
-          <strong>{attention === 1 ? '1 ting kræver din opmærksomhed' : `${attention} ting kræver din opmærksomhed`}</strong>
-        </div>
-      )}
-
-      {shownFlags.length > 0 && (
-        <section className="stack-sm" aria-labelledby="todo">
-          <h2 id="todo" style={{ fontSize: 18 }}>{viewer ? 'Det skal du være opmærksom på' : 'Det skal du gøre'}</h2>
-          {shownFlags.map((f) => (
-            <ActionCard
-              key={f.key}
-              severity={f.severity}
-              title={f.title}
-              body={f.body}
-              primary={f.primary && { label: f.primary.label, onClick: () => runFlagAction(f.primary!.action) }}
-              secondary={f.secondary && { label: f.secondary.label, onClick: () => runFlagAction(f.secondary!.action) }}
-            />
-          ))}
-          {(hidden > 0 || showAll) && (
-            <div>
-              <Button size="sm" variant="ghost" onClick={() => setShowAll((v) => !v)}>
-                {showAll ? 'Vis færre' : `Vis alle (${hidden} mere${infoCount ? ', inkl. info' : ''})`}
-              </Button>
+      {viewer ? (
+        <>
+          {attention === 0 ? (
+            <div className="alert alert-ok" role="status">
+              <CheckCircle2 aria-hidden />
+              <strong>Alt er i orden – dine overførsler passer til budgettet.</strong>
             </div>
+          ) : (
+            <section className="stack-sm" aria-labelledby="todo">
+              <h2 id="todo" style={{ fontSize: 18 }}>Det skal du være opmærksom på</h2>
+              {flags.map((f) => <ActionCard key={f.key} severity={f.severity} title={f.title} body={f.body} />)}
+            </section>
           )}
-        </section>
+        </>
+      ) : (
+        <MonthReview month={month} />
       )}
 
+      <h2 style={{ fontSize: 18, marginTop: 8 }}>Nøgletal</h2>
       <div className="tiles">
         {b.latestBalance ? (
           <StatTile label="Saldo nu" value={formatOre(b.latestBalance.balance)} sub={`pr. ${formatDate(b.latestBalance.date)}`} />
@@ -201,9 +179,9 @@ export function TransfersTable({ month }: { month: Month }) {
         columns={[
           { key: 'person', header: 'Person', hideOnMobile: true, render: (r) => b.personName(r.line.personId) },
           { key: 'line', header: 'Overførsel', hideOnMobile: true, render: (r) => r.line.name },
-          { key: 'exp', header: 'Skal være', align: 'right', render: (r) => <strong>{formatOre(r.s.expected)}</strong> },
-          { key: 'bank', header: 'Sat op i banken', align: 'right', render: (r) => formatOre(r.s.bank) },
-          { key: 'rec', header: 'Modtaget', align: 'right', render: (r) => (r.s.received === null ? <span className="subtle">–</span> : formatOre(r.s.received)) },
+          { key: 'exp', header: 'Skal være', info: 'Skal være', align: 'right', render: (r) => <strong>{formatOre(r.s.expected)}</strong> },
+          { key: 'bank', header: 'Sat op i banken', info: 'Sat op i banken', align: 'right', render: (r) => formatOre(r.s.bank) },
+          { key: 'rec', header: 'Modtaget', info: 'Modtaget', align: 'right', render: (r) => (r.s.received === null ? <span className="subtle">–</span> : formatOre(r.s.received)) },
           { key: 'status', header: 'Status', render: (r) => { const l = transferStatusLabel(r.s); return <StatusChip tone={l.tone}>{l.label}</StatusChip> } },
         ]}
       />

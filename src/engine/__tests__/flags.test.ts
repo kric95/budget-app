@@ -87,6 +87,10 @@ describe('flags', () => {
     const early = base()
     early.transactions.push(tx('2030-11-05', -100, [post('x', -100, '2030-11')]), tx('2030-12-06', -1, [{ kind: 'ignore', amount: -1, month: '2030-12' }]))
     expect(of(flags(early), 'MISSING_CHARGE')).toHaveLength(0)
+    // Forventet dato før første importerede postering → vurderes ikke
+    const late = base()
+    late.transactions.push(tx('2030-12-06', -1, [{ kind: 'ignore', amount: -1, month: '2030-12' }]), tx('2031-01-05', -100, [post('x', -100, '2031-01')]), tx('2031-01-09', -1, [{ kind: 'ignore', amount: -1, month: '2031-01' }]))
+    expect(of(flags(late, '2031-01-10'), 'MISSING_CHARGE')).toHaveLength(0)
   })
 
   it('6. TRANSFER_SETUP_MISMATCH: egen vs. andens tekst, og ingen ved lighed', () => {

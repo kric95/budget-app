@@ -26,19 +26,20 @@ export function BankUpdateDialog({ input, onClose }: { input: BankUpdateInput; o
       message: `Overførsel: ${who} – ${line.name} ${formatKr(amount)} fra ${formatMonthShort(from)}`,
       apply: (d) => addBankVersion(d, line.id, from, amount, note.trim() || undefined),
     })
-    toast(`Registreret: ${who} – ${line.name} er ${formatKr(amount)} fra ${formatMonthShort(from)}`)
+    toast(`Registreret: ${who} – ${line.name} er nu ${formatKr(amount)} fra ${formatMonthShort(from)}. Passer det med budgettet, forsvinder opgaven fra Overblik.`)
     onClose()
   }
 
   return (
-    <Modal open onClose={onClose} title={`${who} – ${line.name}`} footer={
+    <Modal open onClose={onClose} title={`Registrér nyt beløb: ${who} – ${line.name}`} footer={
       <>
         <Button variant="ghost" onClick={onClose}>Annullér</Button>
         <Button variant="primary" onClick={save} disabled={amount === null}>Gem</Button>
       </>
     }>
       <div className="stack">
-        <MoneyField label="Hvilket beløb er sat op i banken?" value={amount} onChange={setAmount} autoFocus hint={`Hidtil: ${formatOre(now)}`} />
+        <p className="small muted">Ret først den faste overførsel i netbanken. Registrér derefter det nye beløb her, så appen ved, hvad der er sat op.</p>
+        <MoneyField label="Hvilket beløb er sat op i banken nu?" value={amount} onChange={setAmount} autoFocus hint={`Hidtil registreret: ${formatOre(now)}`} />
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <span className="field-label">Fra måned</span>
           <MonthPicker value={from} onChange={setFrom} />

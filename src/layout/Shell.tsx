@@ -5,6 +5,7 @@ import { MonthContext, useFlags } from '../state/useDerived'
 import { DialogsProvider } from '../features/Dialogs'
 import { useRoute, navigate } from '../router/hashRouter'
 import { getToday } from '../engine/today'
+import { reviewMonth } from '../engine/review'
 import { monthOf } from '../engine/months'
 import { Badge, Button, Modal, MonthPicker, SaveIndicator } from '../ui'
 import { BOTTOM_ADMIN, BOTTOM_VIEWER, MORE_ROUTE, findRoute, routesFor } from './routes'
@@ -20,7 +21,12 @@ export function Shell() {
   const routes = routesFor(viewer)
   const inboxCount = data.transactions.filter((t) => t.status === 'needs-review').length
   const flags = useFlags()
-  const urgent = flags.filter((f) => f.severity === 'error' || f.severity === 'action').length
+  const today = getToday()
+  const reviewPending = useMemo(
+    () => (viewer ? 0 : reviewMonth(data, monthOf(today), today, { role: connection.role, personId: connection.personId }).pending.total),
+    [data, viewer, today, connection.role, connection.personId],
+  )
+  const urgent = viewer ? flags.filter((f) => f.severity !== 'info').length : reviewPending
   const badgeFor = (p: string) =>
     p === '/indbakke' && inboxCount > 0 ? <Badge>{inboxCount}</Badge>
       : p === '/' && urgent > 0 ? <Badge tone={flags.some((f) => f.severity === 'error') ? 'danger' : undefined}>{urgent}</Badge>

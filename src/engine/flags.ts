@@ -151,8 +151,10 @@ export function computeFlags(data: BudgetData, today: ISODate, viewer: Viewer): 
         for (const m of monthRange(startM, cur)) {
           const exp = expectedCharge(post, m)
           if (exp === 0 || hasAllocation(data, post.id, m)) continue
-          const due = addDays(expectedDate(m, t), 3)
-          if (due < firstCsv || due > lastTx) continue
+          // Kun træk, hvis forventede dato ligger inden for den importerede periode (+3 dages margin)
+          const exp0 = expectedDate(m, t)
+          const due = addDays(exp0, 3)
+          if (exp0 < firstCsv || due > lastTx) continue
           const key = `MISSING_CHARGE:${post.id}:${m}`
           flags.push({
             key, type: 'MISSING_CHARGE', severity: 'warning', month: m,

@@ -160,3 +160,7 @@ export function moveAllocations(data: BudgetData, postId: string, from: Month, t
 }
 
 export { applyPostChange } from '../engine/changes'
+
+export function undismissFlag(data: BudgetData, key: string): BudgetData {
+  return { ...data, dismissedFlags: data.dismissedFlags.filter((k) => k !== key) }
+}
