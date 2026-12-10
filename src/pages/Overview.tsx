@@ -3,8 +3,10 @@ import { CheckCircle2 } from 'lucide-react'
 import { useData } from '../state/DataContext'
 import { useBasics, useFlags, useSelectedMonth, useToday } from '../state/useDerived'
 import { MonthReview } from '../features/MonthReview'
-import { addMonths, formatDate, formatMonth, monthName, yearOf } from '../engine/months'
-import { formatOre } from '../engine/money'
+import { addDays, addMonths, formatDate, formatMonth, monthName, yearOf } from '../engine/months'
+import { balanceChartData } from '../features/balanceData'
+import { BalanceChart, BalanceLegend } from '../features/BalanceChart'
+import { formatOre, fromOre, toOre } from '../engine/money'
 import { expectedToDate } from '../engine/budget'
 import { paidCategoryToDate } from '../engine/paid'
 import { openCorrections, openPayouts, transferStatus } from '../engine/transfers'
@@ -40,6 +42,11 @@ export default function Overview() {
   const totalExpected = categories.reduce((s, c) => s + c.expected, 0)
   const totalPaid = categories.reduce((s, c) => s + c.paid, 0)
   const lastImport = data.importLog.at(-1)
+  const chart = useMemo(() => balanceChartData(data, today, 90, addDays(today, -30)), [data, today])
+  // Laveste forventede saldo (øre)
+  const low90 = chart.fc
+    ? chart.fc.points.reduce((m, p) => (p.balance < m.balance ? { date: p.date, balance: p.balance } : m), { date: chart.fc.start.date, balance: chart.fc.start.balance })
+    : null
 
   return (
     <div className="stack">
@@ -74,7 +81,12 @@ export default function Overview() {
         ) : (
           <StatTile label="Saldo nu" value="–" sub="Ingen data endnu" />
         )}
-        <StatTile label="Laveste saldo næste 3 mdr." value="–" sub="Prognosen kommer i en senere version" />
+        {low90 ? (
+          <StatTile label="Laveste saldo næste 3 mdr." value={formatOre(low90.balance)} sub={`den ${formatDate(low90.date)}`}
+            tone={low90.balance < 0 ? 'danger' : low90.balance < toOre(data.settings.minBalanceWarning) ? 'warning' : undefined} />
+        ) : (
+          <StatTile label="Laveste saldo næste 3 mdr." value="–" sub="Importér CSV for en prognose" />
+        )}
         <StatTile
           label={`Overførsler i ${monthName(month)}`}
           value={`${received} af ${activeLines}`}
@@ -90,6 +102,18 @@ export default function Overview() {
           </div>
         </StatTile>
       </div>
+
+      {chart.fc && (
+        <Card>
+          <CardHeader title="Saldo de næste 90 dage">
+            <a href="#/saldo" className="small">Se saldo →</a>
+          </CardHeader>
+          <a href="#/saldo" className="mini-chart card-body" aria-label="Gå til Saldo">
+            <BalanceLegend showModelled={false} />
+            <BalanceChart rows={chart.rows} warning={data.settings.minBalanceWarning} today={today} height={160} compact min={low90 ? { date: low90.date, balance: fromOre(low90.balance) } : undefined} />
+          </a>
+        </Card>
+      )}
 
       <Card>
         <CardHeader title="Overførsler">

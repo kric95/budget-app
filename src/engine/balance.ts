@@ -1,8 +1,9 @@
 import type { BudgetData, ISODate, Month, Transaction } from '../types'
 import { toOre, type Ore } from './money'
-import { addMonths, daysInMonth, makeDate, monthDiff, monthOf, monthRange } from './months'
-import { actualTransfer } from './transfers'
-import { paid } from './paid'
+import { addDays, addMonths, daysInMonth, makeDate, monthDiff, monthOf, monthRange } from './months'
+import { expectedCharge } from './budget'
+import { actualTransfer, bankAmount, received } from './transfers'
+import { hasAllocation, paid } from './paid'
 
 /** Første måned med CSV-data (måneden for importStartDate). */
 export function importStartMonth(data: BudgetData): Month {
@@ -107,4 +108,74 @@ export function lineTiming(data: BudgetData, lineId: string): Timing | null {
 export function expectedDate(m: Month, t: Timing): ISODate {
   const dm = addMonths(m, -t.monthOffset)
   return makeDate(dm, Math.min(t.day, daysInMonth(dm)))
+}
+
+// ---------- Prognose (PLAN.md 5.7c) ----------
+
+export interface ForecastPoint {
+  date: ISODate
+  balance: Ore
+  label: string
+  amount: Ore
+}
+
+export interface Forecast {
+  start: BalancePoint & { source: 'actual' | 'modelled' }
+  points: ForecastPoint[]
+  min: BalancePoint
+}
+
+/** Forventede bevægelser fra seneste kendte saldo og `horizonDays` frem. */
+export function forecast(data: BudgetData, today: ISODate, horizonDays = 120): Forecast | null {
+  const actual = latestActualBalance(data)
+  let start: Forecast['start']
+  if (actual) start = { ...actual, source: 'actual' }
+  else {
+    const modelled = modelledMonthEnd(data)
+    const last = Object.keys(modelled).at(-1)
+    if (!last) return null
+    start = { date: makeDate(last, daysInMonth(last)), balance: modelled[last], source: 'modelled' }
+  }
+  const d0 = start.date
+  const end = addDays(d0, horizonDays)
+  const cur = monthOf(today)
+  const firstM = monthOf(d0) < cur ? monthOf(d0) : cur
+  const months = monthRange(addMonths(firstM, -1), addMonths(monthOf(end), 1))
+  const name = (id: string) => data.settings.persons.find((p) => p.id === id)?.name ?? id
+  const events: { date: ISODate; amount: Ore; label: string }[] = []
+  const place = (m: Month, date: ISODate, amount: Ore, label: string) => {
+    if (date <= d0) {
+      if (m < cur) return // gammel måned – antages ikke at komme
+      date = addDays(d0, 1) // forventes snart
+    }
+    if (date > end) return
+    events.push({ date, amount, label })
+  }
+  for (const m of months) {
+    for (const post of data.posts) {
+      if (post.archived) continue
+      const exp = expectedCharge(post, m)
+      if (exp <= 0 || hasAllocation(data, post.id, m)) continue
+      place(m, expectedDate(m, postTiming(data, post.id) ?? { day: 1, monthOffset: 0 }), -exp, post.name)
+    }
+    for (const line of data.transferLines) {
+      const b = bankAmount(line, m)
+      if (b <= 0 || received(data, line.id, m) !== null) continue
+      place(m, expectedDate(m, lineTiming(data, line.id) ?? { day: 1, monthOffset: 0 }), b, `${name(line.personId)} – ${line.name}`)
+    }
+    for (const c of data.corrections) {
+      if (c.settled || c.month !== m) continue
+      const a = toOre(c.amount)
+      place(m, makeDate(m, 1), a, a < 0 ? `Udbetaling til ${name(c.personId)}` : `${name(c.personId)} – ekstra overførsel`)
+    }
+  }
+  events.sort((a, b) => (a.date === b.date ? b.amount - a.amount : a.date < b.date ? -1 : 1))
+  let bal = start.balance
+  let min: BalancePoint = { date: start.date, balance: start.balance }
+  const points = events.map((e) => {
+    bal += e.amount
+    if (bal < min.balance) min = { date: e.date, balance: bal }
+    return { date: e.date, balance: bal, label: e.label, amount: e.amount }
+  })
+  return { start, points, min }
 }

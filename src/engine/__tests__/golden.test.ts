@@ -9,7 +9,8 @@ import type { BudgetData } from '../../types'
 import { addBankVersion } from '../../state/actions'
 import {
   bankAmount, deviation, expectedTransfer, fromOre, latestActualBalance, modelledMonthEnd, paidCategoryYear,
-  parseNordeaCsv, planImport, applyImport, received, computeFlags, applyPostChange, toOre, poolBudget, poolControlIssues, totalBudget, yearMonths, yearBudget,
+  parseNordeaCsv, planImport, applyImport, received, computeFlags, applyPostChange, toOre,
+  actualBalanceSeries, forecast, yearSettlement, roundKrOre, poolBudget, poolControlIssues, totalBudget, yearMonths, yearBudget,
 } from '../index'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
@@ -188,5 +189,30 @@ describe.skipIf(!existsSync(dir))('golden 2026 (rigtige data)', () => {
     expect(f1.filter((f) => f.type === 'POOL_CONTROL')).toEqual([])
     const d2 = addBankVersion(d1, 'ida-bil-afbetaling', a.month, a.actual)
     expect(computeFlags(d2, TODAY, ADMIN).filter((f) => f.type === 'TRANSFER_SETUP_MISMATCH')).toEqual([])
+  })
+
+  it('11. saldo efter import: faktisk serie med dykket og en prognose', () => {
+    const d = imported()
+    const csv = parseNordeaCsv(readFileSync(resolve(dir, golden.csvImport.file), 'utf-8'))
+    if (!csv.ok) throw new Error(csv.error)
+    const series = actualBalanceSeries(d)
+    expect(series).toHaveLength(golden.csvImport.rows)
+    // Laveste faktiske saldo = laveste saldo i CSV-filen
+    const minCsv = Math.min(...csv.rows.map((r) => r.balance!))
+    close(Math.min(...series.map((p) => p.balance)), minCsv, 'faktisk dyk')
+    const f = forecast(d, TODAY, 120)!
+    expect(f.start.date).toBe(golden.csvImport.latestBalance.date)
+    expect(f.points.length).toBeGreaterThan(10)
+  })
+
+  it('12. årsopgørelse 2026 og forslag til udligning i januar 2027', () => {
+    const s = yearSettlement(imported(), 2026, '2026-12-31')
+    for (const [pid, v] of Object.entries(golden.deviationYearPerson)) {
+      close(s.persons.find((p) => p.personId === pid)!.fullYear, v, `år ${pid}`)
+      const prop = s.proposals.find((p) => p.personId === pid)
+      const want = roundKrOre(toOre(v))
+      if (want === 0) expect(prop).toBeUndefined()
+      else expect(prop).toMatchObject({ month: '2027-01', amount: want })
+    }
   })
 })

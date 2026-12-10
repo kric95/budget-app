@@ -187,7 +187,7 @@ export function MonthReview({ month }: { month: Month }) {
                   apply: (d) => dismissFlag(addCorrection(d, {
                     id: newId('c'), personId: t.line.personId, month: cm, amount: fromOre(gap),
                     reason: `${gap > 0 ? 'Manglende' : 'For meget'} ${formatOre(Math.abs(gap))} på '${t.line.name}' i ${formatMonth(t.month)} (budgettet blev ændret)`,
-                    settled: false, createdAt: today,
+                    settled: false, createdAt: today, appliesTo: t.month,
                   }), t.key),
                 })
                 toast(gap > 0

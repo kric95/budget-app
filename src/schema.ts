@@ -87,6 +87,7 @@ const correction = z.object({
   reason: z.string(),
   settled: z.boolean(),
   createdAt: isoDate,
+  appliesTo: month.optional(),
 })
 
 const ruleTarget = z.discriminatedUnion('kind', [

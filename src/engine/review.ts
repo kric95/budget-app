@@ -181,7 +181,7 @@ export function reviewMonth(data: BudgetData, m: Month, today: ISODate, viewer: 
   }
 
   // Øvrige: genbrug handlingskortene for de typer, der ikke dækkes ovenfor
-  const otherTypes: Flag['type'][] = ['UNEXPECTED_CHARGE', 'MISSING_CHARGE', 'POOL_CONTROL', 'CORRECTION_DUE', 'OVER_BUDGET']
+  const otherTypes: Flag['type'][] = ['LOW_BALANCE', 'UNEXPECTED_CHARGE', 'MISSING_CHARGE', 'POOL_CONTROL', 'CORRECTION_DUE', 'OVER_BUDGET']
   const variableIds = new Set(data.posts.filter((p) => p.flagMode === 'none').map((p) => p.id))
   const other = computeFlags(data, today, viewer).filter(
     (f) => otherTypes.includes(f.type) && !(f.type === 'OVER_BUDGET' && variableIds.has(f.key.split(':')[1])),

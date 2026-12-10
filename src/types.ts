@@ -118,6 +118,11 @@ export interface Correction {
   reason: string
   settled: boolean
   createdAt: ISODate
+  /**
+   * Hvis udligningen dækker en afvigelse i overførslerne for en bestemt måned (fx "for meget i december"
+   * eller årsopgørelsen), står måneden her, så årsopgørelsen ikke tæller afvigelsen to gange.
+   */
+  appliesTo?: Month
 }
 
 export type RuleTarget =

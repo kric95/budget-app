@@ -5,7 +5,7 @@ import { chargeFactor, expectedCharge, expectedToDate } from './budget'
 import { hasAllocation, paid, paidToDate } from './paid'
 import { bankAmount, received } from './transfers'
 import { expectedTransfer, poolControlIssues } from './pools'
-import { csvTransactions, expectedDate, importStartMonth, latestCsvDate, postTiming } from './balance'
+import { csvTransactions, expectedDate, forecast, importStartMonth, latestCsvDate, postTiming } from './balance'
 import { previewPostChange } from './changes'
 
 export type FlagType =
@@ -231,6 +231,20 @@ export function computeFlags(data: BudgetData, today: ISODate, viewer: Viewer): 
       body: payout ? `${c.reason}. Overfør beløbet i netbanken – når det dukker op i en import, kobles det automatisk.` : c.reason,
       primary: { label: payout ? 'Markér som udbetalt' : 'Markér som afregnet', action: { kind: 'settleCorrection', correctionId: c.id } },
       secondary: { label: 'Se udligninger', action: { kind: 'navigate', path: '/overforsler' } },
+    })
+  }
+
+  // 10. LOW_BALANCE (prognosens laveste punkt de næste 90 dage)
+  const fc = forecast(data, today, 90)
+  if (fc && fc.min.balance < toOre(data.settings.minBalanceWarning)) {
+    const neg = fc.min.balance < 0
+    flags.push({
+      key: `LOW_BALANCE:${fc.min.date}`, type: 'LOW_BALANCE', severity: neg ? 'error' : 'warning', month: monthOf(fc.min.date),
+      title: `Saldoen ventes at falde til ${formatOre(fc.min.balance)} den ${formatDate(fc.min.date)}`,
+      body: neg
+        ? 'Kontoen kan gå i minus. Tjek om et forventet træk allerede er betalt (fx i en anden måned), eller sæt et ekstra beløb ind.'
+        : `Det er under advarselsgrænsen på ${formatOre(toOre(data.settings.minBalanceWarning))}.`,
+      primary: { label: 'Se saldo', action: { kind: 'navigate', path: '/saldo' } },
     })
   }
 
