@@ -6,7 +6,7 @@ import { formatKr, formatOre } from '../engine/money'
 import { monthOf } from '../engine/months'
 import { Button, Checkbox, Combobox, Dot, MonthPicker, MoneyField, TextField } from '../ui'
 import { allocationLabel } from './AllocationChip'
-import { lineOptions, postOptions } from './postOptions'
+import { lineOptions, payoutOptions, postOptions } from './postOptions'
 import { SplitEditor } from './SplitEditor'
 
 export interface CategorizeResult {
@@ -29,7 +29,7 @@ interface Props {
   hotkeys?: boolean
 }
 
-type Mode = null | 'other' | 'in' | 'refund'
+type Mode = null | 'other' | 'in' | 'refund' | 'payout'
 
 export function CategorizePanel({ data, tx, today, onDone, hotkeys }: Props) {
   const out = tx.amount < 0
@@ -204,6 +204,11 @@ export function CategorizePanel({ data, tx, today, onDone, hotkeys }: Props) {
             <Button size="sm" variant={mode === 'refund' ? 'primary' : 'secondary'} icon={<Undo2 size={14} />} onClick={() => setMode(mode === 'refund' ? null : 'refund')}>Tilbagebetaling på udgift…</Button>
           </>
         )}
+        {out && (
+          <Button size="sm" variant={mode === 'payout' ? 'primary' : 'secondary'} icon={<ArrowDownLeft size={14} style={{ transform: 'rotate(180deg)' }} />} onClick={() => setMode(mode === 'payout' ? null : 'payout')}>
+            Udbetaling til…
+          </Button>
+        )}
         <Button size="sm" variant="ghost" icon={<Ban size={14} />} onClick={chooseIgnore}>Ignorér (fx intern flytning)</Button>
       </div>}
 
@@ -215,6 +220,16 @@ export function CategorizePanel({ data, tx, today, onDone, hotkeys }: Props) {
           onChange={(id) => choosePost(id, mode === 'refund')}
           placeholder="Søg efter udgift…"
         />
+      )}
+      {!pending && mode === 'payout' && (
+        payoutOptions(data).length > 0 ? (
+          <Combobox label="Hvilken udbetaling?" options={payoutOptions(data)} value={null} onChange={(id) => chooseCorrection(id, data.corrections.find((c) => c.id === id)?.month ?? month)} placeholder="Søg…" />
+        ) : (
+          <p className="small muted">
+            Der er ingen åbne udbetalinger. Opret den under Overførsler → Ny udligning → "får penge udbetalt", eller vælg "Ignorér" med en note,
+            hvis det fx er et gammelt grundbeløb, der trækkes ud.
+          </p>
+        )
       )}
       {!pending && mode === 'in' && (
         <Combobox

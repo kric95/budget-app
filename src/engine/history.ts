@@ -71,12 +71,13 @@ export function buildHistory(data: BudgetData): HistoryEntry[] {
   }
 
   for (const c of data.corrections) {
-    const dir = c.amount >= 0 ? 'ekstra' : 'mindre'
     out.push({
       sortKey: c.month,
       month: c.month,
       type: 'correction',
-      title: `Engangsudligning: ${personName(c.personId)} overfører ${formatKr(Math.abs(c.amount))} ${dir} i ${formatMonthShort(c.month)}${c.settled ? ' (afregnet)' : ''}`,
+      title: c.amount < 0
+        ? `Udbetaling: ${formatKr(-c.amount)} til ${personName(c.personId)} i ${formatMonthShort(c.month)}${c.settled ? ' (udbetalt)' : ''}`
+        : `Engangsudligning: ${personName(c.personId)} overfører ${formatKr(c.amount)} ekstra i ${formatMonthShort(c.month)}${c.settled ? ' (afregnet)' : ''}`,
       note: c.reason,
     })
   }

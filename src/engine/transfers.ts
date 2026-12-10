@@ -43,14 +43,24 @@ export function linesOf(data: BudgetData, personId: PersonId): TransferLine[] {
   return data.transferLines.filter((l) => l.personId === personId).sort((a, b) => a.order - b.order)
 }
 
-/** Uafregnede engangsudligninger for personen i måned m (øre). */
+/** Uafregnede ekstra-overførsler (positive engangsudligninger) for personen i måned m (øre). */
 export function openCorrections(data: BudgetData, personId: PersonId, m: Month): Ore {
   return data.corrections
-    .filter((c) => c.personId === personId && c.month === m && !c.settled)
+    .filter((c) => c.personId === personId && c.month === m && !c.settled && c.amount > 0)
     .reduce((s, c) => s + toOre(c.amount), 0)
 }
 
-/** Anbefalet samlet overførsel for personen i måned m (øre). */
+/**
+ * Uafregnede udbetalinger (negative engangsudligninger) til personen i måned m (øre, positivt tal).
+ * En udbetaling overføres fra budgetkontoen til personen – den ændrer ikke personens faste overførsel.
+ */
+export function openPayouts(data: BudgetData, personId: PersonId, m: Month): Ore {
+  return data.corrections
+    .filter((c) => c.personId === personId && c.month === m && !c.settled && c.amount < 0)
+    .reduce((s, c) => s - toOre(c.amount), 0)
+}
+
+/** Anbefalet samlet overførsel for personen i måned m (øre): faste overførsler + ekstra-overførsler. */
 export function personExpected(data: BudgetData, personId: PersonId, m: Month): Ore {
   const lines = linesOf(data, personId).reduce((s, l) => s + expectedTransfer(data, l.id, m), 0)
   return lines + openCorrections(data, personId, m)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { transferStatus } from '../transfers'
+import { openPayouts, personExpected, transferStatus } from '../transfers'
 import { lastCharge } from '../paid'
 import { anchorRuleText, poolAmountsByPerson } from '../pools'
 import type { Transaction } from '../../types'
@@ -64,5 +64,17 @@ describe('regeltekster', () => {
     expect(anchorRuleText(d, d.pools[0].anchors[0])).toBe('Ændringer deles 50/50 – Bos del afrundes til hele kroner')
     expect(anchorRuleText(d, { ...d.pools[0].anchors[0], changeShares: { a: 0, b: 1 } })).toBe('Ændringer betales af Bo')
     expect(poolAmountsByPerson(d, 'p', '2030-03')).toEqual({ a: 10000, b: 5000 })
+  })
+})
+
+describe('udbetalinger', () => {
+  it('ændrer ikke personens anbefalede overførsel', () => {
+    const d = data()
+    d.corrections.push(
+      { id: 'u', personId: 'b', month: '2030-12', amount: -100, reason: 'For meget', settled: false, createdAt: '2030-12-01' },
+      { id: 'x', personId: 'b', month: '2030-12', amount: 30, reason: 'Ekstra', settled: false, createdAt: '2030-12-01' },
+    )
+    expect(personExpected(d, 'b', '2030-12')).toBe(5000 + 3000)
+    expect(openPayouts(d, 'b', '2030-12')).toBe(10000)
   })
 })

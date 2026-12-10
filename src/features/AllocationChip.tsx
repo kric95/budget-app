@@ -17,7 +17,7 @@ export function allocationLabel(data: BudgetData, a: Allocation): { label: strin
     case 'correction': {
       const c = data.corrections.find((x) => x.id === a.correctionId)
       const person = data.settings.persons.find((p) => p.id === c?.personId)?.name
-      return { label: `Engangsudligning${person ? ` (${person})` : ''}`, color: '#0086C9' }
+      return { label: `${c && c.amount < 0 ? 'Udbetaling' : 'Engangsudligning'}${person ? ` (${person})` : ''}`, color: '#0086C9' }
     }
     case 'ignore':
       return { label: 'Ignoreret' }

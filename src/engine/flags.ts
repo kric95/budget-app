@@ -222,11 +222,14 @@ export function computeFlags(data: BudgetData, today: ISODate, viewer: Viewer): 
   // 9. CORRECTION_DUE
   for (const c of data.corrections) {
     if (c.settled || c.month > next) continue
+    const payout = c.amount < 0
     flags.push({
       key: `CORRECTION_DUE:${c.id}`, type: 'CORRECTION_DUE', severity: 'action', month: c.month, personId: c.personId,
-      title: `${person(c.personId)} skal overføre ${formatOre(Math.abs(toOre(c.amount)))} ${c.amount >= 0 ? 'ekstra' : 'mindre'} i ${mLabel(c.month)}`,
-      body: c.reason,
-      primary: { label: 'Markér som afregnet', action: { kind: 'settleCorrection', correctionId: c.id } },
+      title: payout
+        ? `Udbetal ${formatOre(Math.abs(toOre(c.amount)))} til ${person(c.personId)} fra budgetkontoen i ${mLabel(c.month)}`
+        : `${person(c.personId)} skal overføre ${formatOre(toOre(c.amount))} ekstra i ${mLabel(c.month)}`,
+      body: payout ? `${c.reason}. Overfør beløbet i netbanken – når det dukker op i en import, kobles det automatisk.` : c.reason,
+      primary: { label: payout ? 'Markér som udbetalt' : 'Markér som afregnet', action: { kind: 'settleCorrection', correctionId: c.id } },
       secondary: { label: 'Se udligninger', action: { kind: 'navigate', path: '/overforsler' } },
     })
   }
@@ -279,7 +282,9 @@ function viewerFlags(data: BudgetData, flags: Flag[], viewer: Viewer, mLabel: (m
       if (f.type === 'TRANSFER_MISSING' && line) title = `Din overførsel '${line.name}' for ${mLabel(m)} er ikke kommet ind endnu`
       if (f.type === 'CORRECTION_DUE') {
         const c = data.corrections.find((x) => `CORRECTION_DUE:${x.id}` === f.key)
-        if (c) title = `Du skal overføre ${formatOre(Math.abs(toOre(c.amount)))} ${c.amount >= 0 ? 'ekstra' : 'mindre'} i ${mLabel(c.month)}`
+        if (c) title = c.amount < 0
+          ? `Du får ${formatOre(Math.abs(toOre(c.amount)))} udbetalt fra budgetkontoen i ${mLabel(c.month)}`
+          : `Du skal overføre ${formatOre(toOre(c.amount))} ekstra i ${mLabel(c.month)}`
       }
       return { ...f, title, primary: undefined, secondary: undefined }
     })

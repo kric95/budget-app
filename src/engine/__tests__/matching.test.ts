@@ -108,4 +108,11 @@ describe('matching', () => {
     // Regler fra start røres ikke
     expect(d.rules.filter((r) => r.source === 'seed')).toHaveLength(6)
   })
+
+  it('udgående postering foreslår åben udbetaling med samme beløb', () => {
+    const d = data()
+    d.corrections.push({ id: 'u1', personId: 'b', month: '2031-01', amount: -688, reason: 'Udligning af 2030', settled: false, createdAt: '2030-12-01' })
+    expect(suggestions(d, { date: '2031-01-05', amount: -688, text: 'Til Bo' })[0]).toMatchObject({ kind: 'correction', correctionId: 'u1' })
+    expect(suggestions(d, { date: '2031-01-05', amount: 688, text: 'Fra Bo' }).some((s) => s.kind === 'correction')).toBe(false)
+  })
 })

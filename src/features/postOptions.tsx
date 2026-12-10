@@ -29,11 +29,23 @@ export function lineOptions(data: BudgetData): ComboOption[] {
     })
     .concat(
       data.corrections
-        .filter((c) => !c.settled)
+        .filter((c) => !c.settled && c.amount > 0)
         .map((c) => ({
           value: `corr:${c.id}`,
           label: `${data.settings.persons.find((p) => p.id === c.personId)?.name ?? c.personId}: ${c.reason}`,
           group: 'Åbne engangsudligninger',
         })),
     )
+}
+
+/** Åbne udbetalinger (negative engangsudligninger) til udgående posteringer. */
+export function payoutOptions(data: BudgetData): ComboOption[] {
+  return data.corrections
+    .filter((c) => !c.settled && c.amount < 0)
+    .map((c) => ({
+      value: c.id,
+      label: `${data.settings.persons.find((p) => p.id === c.personId)?.name ?? c.personId}: ${c.reason}`,
+      hint: `${new Intl.NumberFormat('da-DK', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(-c.amount)} kr.`,
+      group: 'Åbne udbetalinger',
+    }))
 }

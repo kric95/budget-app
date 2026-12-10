@@ -184,7 +184,7 @@ export default function Transfers() {
 
       <Card>
         <CardHeader title={<>Engangsudligninger<InfoTip term="Engangsudligning" /></>}>
-          {canEdit && <Button size="sm" icon={<Plus size={14} />} onClick={() => openCorrection(addMonths(month, 1))}>Ny udligning</Button>}
+          {canEdit && <Button size="sm" icon={<Plus size={14} />} onClick={() => openCorrection(addMonths(month, 1))}>Ny udligning / udbetaling</Button>}
         </CardHeader>
         {data.corrections.length === 0 ? (
           <p className="card-body muted">Ingen engangsudligninger. De bruges, når nogen skal overføre ekstra eller mindre én måned.</p>
@@ -192,14 +192,16 @@ export default function Transfers() {
           <ul className="plain-list card-body">
             {[...data.corrections].sort((x, y) => (x.month < y.month ? 1 : -1)).map((c) => (
               <li key={c.id}>
-                <strong>{b.personName(c.personId)}</strong> overfører {formatKr(Math.abs(c.amount))} {c.amount >= 0 ? 'ekstra' : 'mindre'} i {formatMonth(c.month)}
+                {c.amount >= 0
+                  ? <><strong>{b.personName(c.personId)}</strong> overfører {formatKr(c.amount)} ekstra i {formatMonth(c.month)}</>
+                  : <>Udbetal {formatKr(-c.amount)} til <strong>{b.personName(c.personId)}</strong> i {formatMonth(c.month)}</>}
                 <span className="small muted"> · {c.reason}{c.settled ? ' · afregnet' : ''}</span>
                 {canEdit && (
                   <span className="row" style={{ display: 'inline-flex', marginLeft: 8, gap: 4 }}>
                     {!c.settled && (
                       <Button size="sm" variant="ghost" icon={<CheckCircle2 size={14} />}
                         onClick={() => dispatch({ message: 'Udligning afregnet', apply: (d) => settleCorrection(d, c.id) })}>
-                        Afregnet
+                        {c.amount < 0 ? 'Udbetalt' : 'Afregnet'}
                       </Button>
                     )}
                     <button className="btn btn-ghost icon-btn" aria-label="Slet udligning"

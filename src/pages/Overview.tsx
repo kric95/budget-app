@@ -7,7 +7,7 @@ import { addMonths, formatDate, formatMonth, monthName, yearOf } from '../engine
 import { formatOre } from '../engine/money'
 import { expectedToDate } from '../engine/budget'
 import { paidCategoryToDate } from '../engine/paid'
-import { openCorrections, transferStatus } from '../engine/transfers'
+import { openCorrections, openPayouts, transferStatus } from '../engine/transfers'
 import type { Month } from '../types'
 import { ActionCard, Card, CardHeader, Dot, ProgressBar, StatTile, StatusChip, Table, Tabs, transferStatusLabel } from '../ui'
 
@@ -167,6 +167,7 @@ export function TransfersTable({ month }: { month: Month }) {
       p,
       expected: own.reduce((s, r) => s + r.s.expected, 0),
       corrections: openCorrections(data, p.id, month),
+      payouts: openPayouts(data, p.id, month),
     }
   })
   return (
@@ -186,13 +187,14 @@ export function TransfersTable({ month }: { month: Month }) {
         ]}
       />
       <div className="row" style={{ padding: '12px 20px', borderTop: '1px solid var(--border)', gap: 24 }}>
-        {persons.map(({ p, expected, corrections }) => (
+        {persons.map(({ p, expected, corrections, payouts }) => (
           <span key={p.id} className="small">
             <span className="muted">{p.name} i alt: </span>
             <strong className="num">{formatOre(expected + corrections)}</strong>
             {corrections !== 0 && (
-              <span className="muted"> (inkl. engangsudligning {formatOre(corrections, { sign: true })})</span>
+              <span className="muted"> (inkl. {formatOre(corrections)} ekstra)</span>
             )}
+            {payouts !== 0 && <span className="muted"> · udbetales {formatOre(payouts)} til {p.name}</span>}
           </span>
         ))}
       </div>

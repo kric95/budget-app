@@ -211,6 +211,10 @@ export function suggestions(data: BudgetData, tx: TxLike): Suggestion[] {
     } else if (t.kind === 'split') push({ kind: 'split', rule: r })
   }
   if (dir === 'out') {
+    // Åbne udbetalinger med (næsten) samme beløb
+    for (const c of data.corrections)
+      if (!c.settled && c.amount < 0 && Math.abs(toOre(-c.amount) - a) <= 100)
+        push({ kind: 'correction', correctionId: c.id, month: c.month, expected: toOre(-c.amount) })
     // 2. Aktive poster med forventet træk inden for 5 %
     data.posts
       .filter((p) => !p.archived)

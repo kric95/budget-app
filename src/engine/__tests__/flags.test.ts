@@ -130,7 +130,10 @@ describe('flags', () => {
       { id: 'c3', personId: 'b', month: '2030-12', amount: 100, reason: 'Afregnet', settled: true, createdAt: '2030-12-01' },
     )
     const f = of(flags(d), 'CORRECTION_DUE')
-    expect(f.map((x) => x.title)).toEqual(['Bo skal overføre 300 kr. mindre i januar 2031'])
+    expect(f.map((x) => x.title)).toEqual(['Udbetal 300 kr. til Bo fra budgetkontoen i januar 2031'])
+    expect(f[0].primary?.label).toBe('Markér som udbetalt')
+    // Ida-visning: du-form
+    expect(flags(d, TODAY, { role: 'viewer', personId: 'b' }).map((x) => x.title)).toEqual(['Du får 300 kr. udbetalt fra budgetkontoen i januar 2031'])
   })
 
   it('11. POOL_CONTROL', () => {

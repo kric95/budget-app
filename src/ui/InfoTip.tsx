@@ -9,7 +9,7 @@ export const GLOSSARY = {
   Antaget: 'Måneden er ikke importeret fra banken, så appen regner med beløbet, der er sat op i banken.',
   Fordeling: 'Hvordan en gruppe udgifter deles mellem jer, fx Bolig eller Streaming.',
   Aftale: 'Faste beløb pr. overførsel fra en bestemt måned. Senere ændringer i budgettet deles efter aftalens regel.',
-  Engangsudligning: 'Et ekstra (eller mindre) beløb, som én person overfører én bestemt måned, fx for at dække et overforbrug.',
+  Engangsudligning: 'Et ekstra beløb, som én person overfører én bestemt måned (fx for at dække et overforbrug) – eller en udbetaling fra budgetkontoen til personen, hvis der er betalt for meget. De faste overførsler ændres ikke.',
   'Sidste betaling': 'Det beløb, udgiften blev trukket med sidste gang.',
   'Variable udgifter': 'Udgifter der svinger fra måned til måned (fx el). Bruges der mere end budgettet, kan forskellen dækkes med et engangsbeløb næste måned.',
   'Faste betalinger': 'Udgifter med et fast beløb (fx abonnementer og lån). Appen viser, når beløbet ændrer sig.',

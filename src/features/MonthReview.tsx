@@ -190,7 +190,9 @@ export function MonthReview({ month }: { month: Month }) {
                     settled: false, createdAt: today,
                   }), t.key),
                 })
-                toast(`Engangsbeløb oprettet: ${who} overfører ${formatOre(Math.abs(gap))} ${gap > 0 ? 'ekstra' : 'mindre'} i ${monthName(cm)}. Det står under "Andet at tjekke".`)
+                toast(gap > 0
+                  ? `Engangsbeløb oprettet: ${who} overfører ${formatOre(gap)} ekstra i ${monthName(cm)}. Det står under "Andet at tjekke".`
+                  : `Udbetaling oprettet: ${formatOre(-gap)} til ${who} i ${monthName(cm)}. Overfør beløbet fra budgetkontoen – det står under "Andet at tjekke".`)
               }}
             />
           ))
@@ -357,12 +359,12 @@ function TransferRow({ t, data, person, isMe, onSeen, onUnsee, onBank, onShortfa
           {!t.seen && (
             <div className="ri-summary warn">
               {kr(Math.abs(gap))} for {gap > 0 ? 'lidt' : 'meget'} i {monthName(t.month)}, fordi budgettet er ændret efter overførslen.
-              Forslag: {who} overfører {kr(Math.abs(gap))} {gap > 0 ? 'ekstra' : 'mindre'} i {monthName(next)}.
+              Forslag: {gap > 0 ? `${who} overfører ${kr(gap)} ekstra i ${monthName(next)}.` : `udbetal ${kr(-gap)} til ${who} fra budgetkontoen i ${monthName(next)}.`}
             </div>
           )}
         </div>
         <div className="ri-actions">
-          {!t.seen && <Button size="sm" variant="primary" onClick={() => onShortfall(gap, next)}>Opret engangsbeløb</Button>}
+          {!t.seen && <Button size="sm" variant="primary" onClick={() => onShortfall(gap, next)}>{gap > 0 ? 'Opret engangsbeløb' : 'Opret udbetaling'}</Button>}
           <SeenButtons isSeen={t.seen} onSeen={onSeen} onUnsee={onUnsee} label="✓ Set – intet beløb" />
         </div>
       </div>
