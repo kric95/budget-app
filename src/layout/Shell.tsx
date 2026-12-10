@@ -41,6 +41,7 @@ export function Shell() {
     <MonthContext.Provider value={monthState}>
       <DialogsProvider>
       <div className="app">
+        <a href="#indhold" className="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById('indhold')?.focus() }}>Spring til indhold</a>
         <aside className="sidebar" aria-label="Hovedmenu">
           <div className="sidebar-brand">
             <LogoMark />
@@ -85,7 +86,7 @@ export function Shell() {
               </div>
             )}
           </header>
-          <main className="content" id="indhold">
+          <main className="content" id="indhold" tabIndex={-1}>
             <Page />
           </main>
         </div>

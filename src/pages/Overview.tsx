@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
-import { CheckCircle2 } from 'lucide-react'
 import { useData } from '../state/DataContext'
-import { useBasics, useFlags, useSelectedMonth, useToday } from '../state/useDerived'
+import { useBasics, useSelectedMonth, useToday } from '../state/useDerived'
 import { MonthReview } from '../features/MonthReview'
+import { ViewerOverview } from '../features/ViewerOverview'
 import { addDays, addMonths, formatDate, formatMonth, monthName, yearOf } from '../engine/months'
 import { balanceChartData } from '../features/balanceData'
 import { BalanceChart, BalanceLegend } from '../features/BalanceChart'
@@ -11,18 +11,20 @@ import { expectedToDate } from '../engine/budget'
 import { paidCategoryToDate } from '../engine/paid'
 import { openCorrections, openPayouts, transferStatus } from '../engine/transfers'
 import type { Month } from '../types'
-import { ActionCard, Card, CardHeader, Dot, ProgressBar, StatTile, StatusChip, Table, Tabs, transferStatusLabel } from '../ui'
+import { Card, CardHeader, Dot, ProgressBar, StatTile, StatusChip, Table, Tabs, transferStatusLabel } from '../ui'
 
 export default function Overview() {
+  const { connection } = useData()
+  if (connection.role === 'viewer') return <ViewerOverview />
+  return <AdminOverview />
+}
+
+function AdminOverview() {
   const { data } = useData()
   const { month } = useSelectedMonth()
   const today = useToday()
   const b = useBasics()
   const [tab, setTab] = useState<'this' | 'next'>('this')
-  const { connection } = useData()
-  const viewer = connection.role === 'viewer'
-  const flags = useFlags()
-  const attention = flags.filter((f) => f.severity !== 'info').length
   const shownMonth = tab === 'this' ? month : addMonths(month, 1)
 
   // Nøgletal
@@ -50,23 +52,7 @@ export default function Overview() {
 
   return (
     <div className="stack">
-      {viewer ? (
-        <>
-          {attention === 0 ? (
-            <div className="alert alert-ok" role="status">
-              <CheckCircle2 aria-hidden />
-              <strong>Alt er i orden – dine overførsler passer til budgettet.</strong>
-            </div>
-          ) : (
-            <section className="stack-sm" aria-labelledby="todo">
-              <h2 id="todo" style={{ fontSize: 18 }}>Det skal du være opmærksom på</h2>
-              {flags.map((f) => <ActionCard key={f.key} severity={f.severity} title={f.title} body={f.body} />)}
-            </section>
-          )}
-        </>
-      ) : (
-        <MonthReview month={month} />
-      )}
+      <MonthReview month={month} />
 
       <h2 style={{ fontSize: 18, marginTop: 8 }}>Nøgletal</h2>
       <div className="tiles">

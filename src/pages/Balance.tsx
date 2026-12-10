@@ -39,7 +39,7 @@ export default function Balance() {
           <StatTile label="Laveste saldo næste 3 mdr." value={formatOre(fc90.balance)} sub={`den ${formatDate(fc90.date, true)}`}
             tone={fc90.balance < 0 ? 'danger' : fc90.balance < toOre(warning) ? 'warning' : undefined} />
         )}
-        <StatTile label="Advarselsgrænse" value={formatOre(toOre(warning))} sub="Ændres under Indstillinger (kommer)" />
+        <StatTile label="Advarselsgrænse" value={formatOre(toOre(warning))} sub="Kan ændres under Indstillinger" />
       </div>
 
       <Card>

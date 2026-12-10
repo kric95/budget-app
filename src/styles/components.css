@@ -443,3 +443,19 @@ details.collapsible[open] > summary::before { transform: rotate(90deg); }
 .h-budget { background: var(--primary-soft); color: var(--primary); }
 .h-bank { background: var(--success-soft); color: var(--success-text); }
 .h-correction { background: var(--info-soft); color: var(--info-text); }
+.skip-link { position: absolute; left: 8px; top: -48px; z-index: 100; background: var(--primary); color: #fff; padding: 8px 12px; border-radius: var(--radius-sm); font-weight: 500; }
+.skip-link:focus { top: 8px; text-decoration: none; }
+main.content:focus { outline: none; }
+.table tbody tr.clickable:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+
+/* ---------- Mobil-rettelser (Fase 7) ---------- */
+.line-cards { grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); }
+.pool-grid { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
+.card-header { flex-wrap: wrap; }
+.tiles > *, .line-cards > * { min-width: 0; }
+@media (max-width: 767px) {
+  .line-cards { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .tiles { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .line-card .btn { white-space: normal; height: auto; min-height: 32px; text-align: left; }
+  .pool-card { padding: var(--space-3); }
+}

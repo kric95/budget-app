@@ -64,6 +64,7 @@ export function Table<T>({ columns, rows, rowKey, onRowClick, mobileTitle, empty
             onClick={onRowClick ? () => onRowClick(r) : undefined}
             role={onRowClick ? 'button' : undefined}
             tabIndex={onRowClick ? 0 : undefined}
+            onKeyDown={onRowClick ? (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onRowClick(r)) : undefined}
           >
             <strong>{mobileTitle ? mobileTitle(r) : first.render(r)}</strong>
             {(mobileTitle ? columns : rest)

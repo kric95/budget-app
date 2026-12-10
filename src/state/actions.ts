@@ -225,3 +225,14 @@ export function changePaymentAgreement(data: BudgetData, c: PaymentAgreementChan
   d = { ...d, posts: d.posts.map((p) => (p.id === id ? { ...p, amounts: p.amounts.filter((v, i, xs) => xs.findIndex((x) => x.from === v.from) === i) } : p)) }
   return { data: d, newPostId: id }
 }
+
+
+/** Opdatér generelle indstillinger (advarselsgrænse, skæringsdag, husstandsnavn). */
+export function updateSettings(data: BudgetData, patch: Partial<Pick<BudgetData['settings'], 'minBalanceWarning' | 'transferCutoffDay' | 'householdName'>>): BudgetData {
+  return { ...data, settings: { ...data.settings, ...patch } }
+}
+
+/** Erstat alle data med en backup (allerede valideret). */
+export function restoreBackup(_data: BudgetData, backup: BudgetData): BudgetData {
+  return backup
+}

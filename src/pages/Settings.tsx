@@ -1,13 +1,18 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { Download, LogOut, RefreshCw, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Download, LogOut, RefreshCw, Trash2, Upload } from 'lucide-react'
 import { useData } from '../state/DataContext'
 import { useSession } from '../state/session'
-import { deleteRule, renamePersonAction, undismissAll } from '../state/actions'
+import { deleteRule, renamePersonAction, restoreBackup, undismissAll, updateSettings } from '../state/actions'
+import { parseBudgetData } from '../schema'
+import { serialize } from '../storage/github'
+import { downloadText, readLocalFile } from '../storage/localFile'
+import { getToday } from '../engine/today'
+import type { BudgetData } from '../types'
 import { formatKr } from '../engine/money'
 import { applyTarget } from '../engine/matching'
 import { allocationLabel } from '../features/AllocationChip'
 import { GitHubError, readFile } from '../storage/github'
-import { Button, Card, CardHeader, Modal, Table, TextField, useToast } from '../ui'
+import { Button, Card, CardHeader, InfoTip, Modal, MoneyField, Table, TextField, useToast } from '../ui'
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -25,6 +30,46 @@ export default function Settings() {
   const [testing, setTesting] = useState(false)
   const [confirmLogout, setConfirmLogout] = useState(false)
   const [names, setNames] = useState<Record<string, string>>({})
+  const [warn, setWarn] = useState<number | null>(data.settings.minBalanceWarning)
+  const [cutoff, setCutoff] = useState(String(data.settings.transferCutoffDay))
+  const [household, setHousehold] = useState(data.settings.householdName)
+  const [restore, setRestore] = useState<{ name: string; data: BudgetData } | null>(null)
+  const [restoreError, setRestoreError] = useState<string | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    setWarn(data.settings.minBalanceWarning)
+    setCutoff(String(data.settings.transferCutoffDay))
+    setHousehold(data.settings.householdName)
+  }, [data.settings.minBalanceWarning, data.settings.transferCutoffDay, data.settings.householdName])
+  const cutoffNum = Number(cutoff)
+  const cutoffOk = Number.isInteger(cutoffNum) && cutoffNum >= 1 && cutoffNum <= 31
+  const settingsChanged = warn !== data.settings.minBalanceWarning || cutoffNum !== data.settings.transferCutoffDay || household.trim() !== data.settings.householdName
+
+  const saveSettings = () => {
+    if (warn === null || !cutoffOk || !household.trim()) return
+    dispatch({
+      message: 'Indstillinger: advarselsgrænse/skæringsdag/navn',
+      apply: (d) => updateSettings(d, { minBalanceWarning: warn, transferCutoffDay: cutoffNum, householdName: household.trim() }),
+    })
+    toast('Indstillingerne er gemt. Prognose og handlinger er opdateret.')
+  }
+
+  const backup = () => {
+    downloadText(serialize(data), `budget-backup-${getToday()}.json`)
+    toast('Backup hentet. Gem filen et sikkert sted – den indeholder alle jeres data.')
+  }
+
+  const pickBackup = async (file: File | undefined) => {
+    setRestoreError(null)
+    if (!file) return
+    try {
+      const r = parseBudgetData(await readLocalFile(file))
+      if (!r.ok) return setRestoreError('Filen ligner ikke en backup fra appen.')
+      setRestore({ name: file.name, data: r.data })
+    } catch {
+      setRestoreError('Filen kunne ikke læses som JSON.')
+    }
+  }
   useEffect(() => {
     setNames(Object.fromEntries(data.settings.persons.map((p) => [p.id, p.name])))
   }, [data.settings.persons])
@@ -104,9 +149,55 @@ export default function Settings() {
         </Card>
       )}
 
+
       {canEdit && (
         <Card>
-          <CardHeader title={`Regler (${data.rules.length})`} />
+          <CardHeader title="Budget og saldo" />
+          <form className="card-body stack" onSubmit={(e) => { e.preventDefault(); saveSettings() }}>
+            <TextField label="Navn på budgettet" value={household} onChange={setHousehold} hint="Vises øverst i menuen." />
+            <MoneyField label="Advarselsgrænse for saldo" value={warn} onChange={setWarn}
+              hint="Appen advarer, hvis prognosen viser, at saldoen falder under dette beløb de næste 3 måneder." />
+            <TextField label="Skæringsdag for overførsler" value={cutoff} onChange={setCutoff} inputMode="numeric"
+              error={cutoffOk ? null : 'Skriv en dag mellem 1 og 31'}
+              hint="Overførsler, der kommer ind på eller efter denne dag, tæller for næste måned (fx Idas overførsler den 30.)." />
+            <div><Button type="submit" variant="primary" disabled={!settingsChanged || warn === null || !cutoffOk || !household.trim()}>Gem</Button></div>
+          </form>
+        </Card>
+      )}
+
+      <Card>
+        <CardHeader title={<>Backup<InfoTip text="Data gemmes allerede i det private GitHub-repo, hvor hver ændring kan findes i historikken. En backup-fil er en ekstra kopi, du selv opbevarer." /></>} />
+        <div className="card-body stack-sm">
+          <div className="row">
+            <Button icon={<Download size={16} />} onClick={backup}>Download backup (JSON)</Button>
+            {canEdit && (
+              <>
+                <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => { void pickBackup(e.target.files?.[0]); e.target.value = '' }} />
+                <Button variant="ghost" icon={<Upload size={16} />} onClick={() => fileRef.current?.click()}>Indlæs backup…</Button>
+              </>
+            )}
+          </div>
+          {restoreError && <div className="alert alert-error">{restoreError}</div>}
+        </div>
+      </Card>
+
+      {canEdit && data.dismissedFlags.length > 0 && (
+        <Card className="card-pad row">
+          <span>{data.dismissedFlags.length} afviste handlinger er skjult.</span>
+          <div className="spacer" />
+          <Button onClick={() => { dispatch({ message: 'Vis afviste handlinger igen', apply: undismissAll }); toast('Afviste handlinger vises igen på overblikket') }}>
+            Vis afviste handlinger igen
+          </Button>
+        </Card>
+      )}
+
+
+      {canEdit && (
+        <details className="card collapsible">
+          <summary className="card-header">
+            <h2 style={{ fontSize: 16 }}>Regler ({data.rules.length})</h2>
+            <span className="small muted">Hvordan posteringer genkendes ved import</span>
+          </summary>
           <Table
             caption="Regler"
             rows={[...data.rules].reverse()}
@@ -139,20 +230,36 @@ export default function Settings() {
               },
             ]}
           />
-        </Card>
+        </details>
       )}
 
-      {canEdit && data.dismissedFlags.length > 0 && (
-        <Card className="card-pad row">
-          <span>{data.dismissedFlags.length} afviste handlinger er skjult.</span>
-          <div className="spacer" />
-          <Button onClick={() => { dispatch({ message: 'Vis afviste handlinger igen', apply: undismissAll }); toast('Afviste handlinger vises igen på overblikket') }}>
-            Vis afviste handlinger igen
-          </Button>
-        </Card>
-      )}
-
-      <p className="muted small">Flere indstillinger (advarselsgrænse, backup) kommer i en senere version.</p>
+      <Modal
+        open={!!restore}
+        onClose={() => setRestore(null)}
+        title="Indlæs backup?"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setRestore(null)}>Annullér</Button>
+            <Button variant="danger" onClick={() => {
+              const b = restore!
+              dispatch({ message: `Gendannet fra backup (${b.name})`, apply: (d) => restoreBackup(d, b.data) })
+              setRestore(null)
+              toast('Data er gendannet fra backup.')
+            }}>Erstat alle data</Button>
+          </>
+        }
+      >
+        {restore && (
+          <div className="stack-sm">
+            <p>Alle nuværende data erstattes med indholdet af <strong>{restore.name}</strong>:</p>
+            <ul className="small" style={{ margin: 0 }}>
+              <li>{restore.data.posts.length} udgifter, {restore.data.transactions.length} posteringer, {restore.data.rules.length} regler</li>
+              <li>Seneste import: {restore.data.importLog.at(-1)?.importedAt.slice(0, 10) ?? 'ingen'}</li>
+            </ul>
+            <p className="small muted">{connection.mode === 'github' ? 'Den nuværende version kan stadig findes i GitHub-historikken.' : 'Husk at hente filen bagefter, hvis du vil beholde ændringen.'}</p>
+          </div>
+        )}
+      </Modal>
 
       <Modal
         open={confirmLogout}
