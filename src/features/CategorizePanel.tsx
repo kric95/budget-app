@@ -44,6 +44,8 @@ export function CategorizePanel({ data, tx, today, onDone, hotkeys }: Props) {
   const [min, setMin] = useState<number | null>(null)
   const [max, setMax] = useState<number | null>(null)
   const [txNote, setTxNote] = useState(tx.note ?? '')
+  /** Valgt, men endnu ikke godkendt. */
+  const [pending, setPending] = useState<{ allocations: Allocation[]; target: RuleTarget | null; label: string; forceRule?: boolean } | null>(null)
 
   // Nulstil når posteringen skifter (indbakken viser én ad gangen)
   useEffect(() => {
@@ -55,6 +57,7 @@ export function CategorizePanel({ data, tx, today, onDone, hotkeys }: Props) {
     setMin(null)
     setMax(null)
     setTxNote(tx.note ?? '')
+    setPending(null)
   }, [tx.id])
 
   const sugg = useMemo(() => suggestions(data, tx), [data, tx])
@@ -76,10 +79,20 @@ export function CategorizePanel({ data, tx, today, onDone, hotkeys }: Props) {
     return { rule, note }
   }
 
-  const finish = (allocations: Allocation[], target: RuleTarget | null) => {
+  /** Et valg vælges kun – det gemmes først ved "Godkend". */
+  const finish = (allocations: Allocation[], target: RuleTarget | null, forceRule = false) => {
     const label = allocations.length > 1 ? `opdelt på ${allocations.length}` : allocationLabel(data, allocations[0]).label
-    const { rule, note } = target ? buildRule(target) : {}
-    onDone({ allocations, rule, label, note, txNote: txNote.trim() || undefined })
+    setPending({ allocations, target, label, forceRule })
+    setMode(null)
+  }
+
+  const confirm = () => {
+    if (!pending) return
+    // Måneden kan være ændret efter valget (engangsudligninger beholder deres egen måned)
+    const allocations = pending.allocations.map((a) => (a.kind === 'correction' ? a : { ...a, month }))
+    const { rule, note } = pending.target ? buildRule(pending.target, pending.forceRule) : {}
+    onDone({ allocations, rule, label: pending.label, note, txNote: txNote.trim() || undefined })
+    setPending(null)
   }
 
   const choosePost = (postId: string, refund = false) =>
@@ -103,10 +116,14 @@ export function CategorizePanel({ data, tx, today, onDone, hotkeys }: Props) {
   useEffect(() => {
     if (!hotkeys) return
     const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement
-      if (el.closest('input, textarea, select, [role="dialog"]')) return
+      const el = e.target
+      if (el instanceof Element && el.closest('input, textarea, select, button, [role="dialog"]')) return
+      if (e.key === 'Enter' && pending) {
+        e.preventDefault()
+        return confirm()
+      }
       const i = Number(e.key) - 1
-      if (i >= 0 && i < sugg.length) {
+      if (!pending && i >= 0 && i < sugg.length) {
         e.preventDefault()
         applySuggestion(sugg[i])
       }
@@ -136,9 +153,31 @@ export function CategorizePanel({ data, tx, today, onDone, hotkeys }: Props) {
         value={txNote}
         onChange={setTxNote}
         placeholder="fx Tilbagebetaling af for meget betalt forsikring på den gamle bil"
-        hint="Hvad dækker posteringen over? Skriv noten først – den gemmes, når du vælger kategori nedenfor."
+        hint="Hvad dækker posteringen over? Noten gemmes, når du godkender."
       />
-      {sugg.length > 0 && (
+      {pending && (
+        <div className="pending-choice" role="status">
+          <div className="pc-label">Dit valg</div>
+          <div className="pc-items">
+            {pending.allocations.map((a, i) => {
+              const l = allocationLabel(data, a)
+              return (
+                <span key={i} className="row" style={{ gap: 8 }}>
+                  {l.color && <Dot color={l.color} />}
+                  <strong>{l.label}</strong>
+                  {pending.allocations.length > 1 && <span className="num muted">{formatKr(a.amount)}</span>}
+                </span>
+              )
+            })}
+          </div>
+          <div className="row">
+            <Button variant="primary" onClick={confirm}>Godkend</Button>
+            <Button variant="ghost" onClick={() => setPending(null)}>Vælg om</Button>
+            {hotkeys && <span className="small muted">eller tryk Enter</span>}
+          </div>
+        </div>
+      )}
+      {!pending && sugg.length > 0 && (
         <div className="suggestions">
           {sugg.map((s, i) => {
             const v = suggestionView(s)
@@ -154,7 +193,7 @@ export function CategorizePanel({ data, tx, today, onDone, hotkeys }: Props) {
         </div>
       )}
 
-      <div className="choice-row">
+      {!pending && <div className="choice-row">
         <Button size="sm" variant={mode === 'other' ? 'primary' : 'secondary'} onClick={() => setMode(mode === 'other' ? null : 'other')}>
           {out ? 'Vælg anden udgift…' : 'Vælg udgift…'}
         </Button>
@@ -166,9 +205,9 @@ export function CategorizePanel({ data, tx, today, onDone, hotkeys }: Props) {
           </>
         )}
         <Button size="sm" variant="ghost" icon={<Ban size={14} />} onClick={chooseIgnore}>Ignorér (fx intern flytning)</Button>
-      </div>
+      </div>}
 
-      {(mode === 'other' || mode === 'refund') && (
+      {!pending && (mode === 'other' || mode === 'refund') && (
         <Combobox
           label={mode === 'refund' ? 'Tilbagebetaling på hvilken udgift?' : 'Udgift'}
           options={postOptions(data)}
@@ -177,7 +216,7 @@ export function CategorizePanel({ data, tx, today, onDone, hotkeys }: Props) {
           placeholder="Søg efter udgift…"
         />
       )}
-      {mode === 'in' && (
+      {!pending && mode === 'in' && (
         <Combobox
           label="Indbetaling fra"
           options={lineOptions(data)}
@@ -223,11 +262,7 @@ export function CategorizePanel({ data, tx, today, onDone, hotkeys }: Props) {
           initial={splitInitial}
           onSave={(allocs, template) => {
             setSplitOpen(false)
-            const label = `opdelt på ${allocs.length}`
-            if (template) {
-              const { rule, note } = buildRule(template, true)
-              onDone({ allocations: allocs, rule: rule ?? undefined, label, note, txNote: txNote.trim() || undefined })
-            } else onDone({ allocations: allocs, label, txNote: txNote.trim() || undefined })
+            finish(allocs, template, template !== null)
           }}
         />
       )}

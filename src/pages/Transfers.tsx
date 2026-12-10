@@ -24,8 +24,20 @@ export default function Transfers() {
   const settlement = useMemo(() => yearSettlement(data, year, today), [data, year, today])
   const months = yearMonths(year)
 
+  const todo = b.sortedLines
+    .map((line) => ({ line, s: transferStatus(data, line, month, today, b.lastCsv), n: transferStatus(data, line, addMonths(month, 1), today, b.lastCsv) }))
+    .filter((x) => x.s.kind === 'fix' || x.n.kind === 'fix')
+
   return (
     <div className="stack">
+      {canEdit && todo.length > 0 && (
+        <div className="alert alert-warning">
+          <div style={{ flex: 1 }}>
+            <strong>{todo.length === 1 ? '1 fast overførsel skal rettes i banken' : `${todo.length} faste overførsler skal rettes i banken`}</strong>
+            <div className="small">Ret beløbet i netbanken, og klik derefter "Registrér nyt beløb…" på kortet herunder. Så forsvinder tallet i menuen.</div>
+          </div>
+        </div>
+      )}
       {data.settings.persons.map((p) => {
         const lines = b.sortedLines.filter((l) => l.personId === p.id)
         return (
@@ -33,13 +45,17 @@ export default function Transfers() {
             <h2 style={{ fontSize: 18 }}>{p.name}</h2>
             <div className="line-cards">
               {lines.map((line) => {
-                const s = transferStatus(data, line, month, today, b.lastCsv)
+                const cur = transferStatus(data, line, month, today, b.lastCsv)
+                const nxt = transferStatus(data, line, addMonths(month, 1), today, b.lastCsv)
+                const useNext = cur.kind !== 'fix' && nxt.kind === 'fix'
+                const s = useNext ? nxt : cur
+                const sMonth = useNext ? addMonths(month, 1) : month
                 const l = transferStatusLabel(s)
                 return (
                   <Card key={line.id} className="card-pad line-card">
                     <div className="tile-label">{line.name}</div>
                     <div className="tile-value">{formatOre(s.expected)}</div>
-                    <div className="tile-sub">Skal være i {monthName(month)}<InfoTip term="Skal være" /></div>
+                    <div className="tile-sub">Skal være i {monthName(sMonth)}<InfoTip term="Skal være" /></div>
                     <div className="row small" style={{ justifyContent: 'space-between', marginTop: 12 }}>
                       <span className="muted">Sat op i banken<InfoTip term="Sat op i banken" /></span>
                       <span className="num">{formatOre(s.bank)}</span>
@@ -49,7 +65,7 @@ export default function Transfers() {
                     </div>
                     {canEdit && (
                       <Button size="sm" variant={s.kind === 'fix' ? 'primary' : 'ghost'} icon={<Landmark size={14} />} style={{ marginTop: 12 }}
-                        onClick={() => openBankUpdate({ lineId: line.id, amount: s.expected, from: month })}>
+                        onClick={() => openBankUpdate({ lineId: line.id, amount: s.expected, from: sMonth })}>
                         {s.kind === 'fix' ? 'Registrér nyt beløb…' : 'Ændret i banken?'}
                       </Button>
                     )}

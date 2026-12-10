@@ -206,7 +206,8 @@ export function MonthReview({ month }: { month: Month }) {
             {r.other.map((f) => (
               <ActionCard key={f.key} severity={f.severity} title={f.title} body={f.body}
                 primary={f.primary && { label: f.primary.label, onClick: () => runFlagAction(f.primary!.action) }}
-                secondary={f.secondary && { label: f.secondary.label, onClick: () => runFlagAction(f.secondary!.action) }} />
+                secondary={f.secondary && { label: f.secondary.label, onClick: () => runFlagAction(f.secondary!.action) }}
+                extra={f.extra && { label: f.extra.label, onClick: () => runFlagAction(f.extra!.action) }} />
             ))}
           </div>
         )}

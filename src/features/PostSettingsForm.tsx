@@ -55,6 +55,11 @@ export function PostSettingsForm({ post, onDone }: { post: Post; onDone: () => v
           <option value="months">Bestemte måneder</option>
         </select>
       </label>
+      {(schedType !== post.schedule.type || (schedType === 'months' && JSON.stringify([...months].sort((a, b) => a - b)) !== JSON.stringify(post.schedule.type === 'months' ? post.schedule.months : []))) && (
+        <p className="small" style={{ color: 'var(--warning-text)' }}>
+          Trækmønsteret gælder for hele udgiftens historik. Skifter betalingen fra en bestemt måned (fx et omlagt lån), så brug i stedet "Ny betalingsaftale…" øverst i panelet.
+        </p>
+      )}
       {schedType === 'months' && (
         <div className="month-checks" role="group" aria-label="Trækmåneder">
           {MONTHS.map((m, i) => (

@@ -11,12 +11,14 @@ import { ChangeWizard, type WizardInput } from './ChangeWizard'
 import { BankUpdateDialog, type BankUpdateInput } from './BankUpdateDialog'
 import { AnchorEditor, type AnchorInput } from './AnchorEditor'
 import { CorrectionDialog } from './CorrectionDialog'
+import { PaymentChangeDialog, type PaymentChangeInput } from './PaymentChangeDialog'
 
 type Open =
   | { kind: 'wizard'; input: WizardInput }
   | { kind: 'bank'; input: BankUpdateInput }
   | { kind: 'anchor'; input: AnchorInput }
   | { kind: 'correction'; month: Month; initial?: { personId: string; amount: number; reason: string } }
+  | { kind: 'payment'; input: PaymentChangeInput }
   | null
 
 interface DialogsApi {
@@ -24,6 +26,7 @@ interface DialogsApi {
   openBankUpdate: (input: BankUpdateInput) => void
   openAnchorEditor: (input: AnchorInput) => void
   openCorrection: (month: Month, initial?: { personId: string; amount: number; reason: string }) => void
+  openPaymentChange: (input: PaymentChangeInput) => void
   runFlagAction: (a: FlagAction) => void
 }
 
@@ -65,6 +68,8 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
           return toast('Markeret som afregnet')
         case 'anchorEditor':
           return setOpen({ kind: 'anchor', input: { poolId: a.poolId, from: a.from } })
+        case 'paymentChange':
+          return setOpen({ kind: 'payment', input: { postId: a.postId, lastMonth: a.lastMonth, dismissKey: a.dismissKey } })
       }
     },
     [data.posts, dispatch, toast],
@@ -76,6 +81,7 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
       openBankUpdate: (input) => setOpen({ kind: 'bank', input }),
       openAnchorEditor: (input) => setOpen({ kind: 'anchor', input }),
       openCorrection: (month, initial) => setOpen({ kind: 'correction', month, initial }),
+      openPaymentChange: (input) => setOpen({ kind: 'payment', input }),
       runFlagAction,
     }),
     [runFlagAction],
@@ -87,6 +93,7 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
       {open?.kind === 'wizard' && <ChangeWizard input={open.input} onClose={close} />}
       {open?.kind === 'bank' && <BankUpdateDialog input={open.input} onClose={close} />}
       {open?.kind === 'anchor' && <AnchorEditor input={open.input} onClose={close} />}
+      {open?.kind === 'payment' && <PaymentChangeDialog input={open.input} onClose={close} />}
       {open?.kind === 'correction' && <CorrectionDialog month={open.month} today={today} initial={open.initial} onClose={close} />}
     </Ctx.Provider>
   )

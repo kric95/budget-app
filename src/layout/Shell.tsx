@@ -22,15 +22,18 @@ export function Shell() {
   const inboxCount = data.transactions.filter((t) => t.status === 'needs-review').length
   const flags = useFlags()
   const today = getToday()
-  const reviewPending = useMemo(
-    () => (viewer ? 0 : reviewMonth(data, monthOf(today), today, { role: connection.role, personId: connection.personId }).pending.total),
+  const review = useMemo(
+    () => (viewer ? null : reviewMonth(data, monthOf(today), today, { role: connection.role, personId: connection.personId })),
     [data, viewer, today, connection.role, connection.personId],
   )
-  const urgent = viewer ? flags.filter((f) => f.severity !== 'info').length : reviewPending
+  const urgent = viewer ? flags.filter((f) => f.severity !== 'info').length : review!.pending.total
+  // Overførsler der skal rettes i banken (eller ikke passer) – vises ved "Overførsler"
+  const transferTodo = review ? review.transfers.filter((t) => !t.seen).length : flags.filter((f) => f.type === 'TRANSFER_SETUP_MISMATCH').length
   const badgeFor = (p: string) =>
     p === '/indbakke' && inboxCount > 0 ? <Badge>{inboxCount}</Badge>
       : p === '/' && urgent > 0 ? <Badge tone={flags.some((f) => f.severity === 'error') ? 'danger' : undefined}>{urgent}</Badge>
-        : null
+        : p === '/overforsler' && transferTodo > 0 ? <Badge tone="warning">{transferTodo}</Badge>
+          : null
   const bottom = (viewer ? BOTTOM_VIEWER : BOTTOM_ADMIN).map((p) => routes.find((r) => r.path === p)!).filter(Boolean)
   const Page = route.page
 

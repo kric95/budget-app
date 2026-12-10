@@ -23,6 +23,7 @@ export type FlagAction =
   | { kind: 'bankUpdate'; lineId: string; amount: Ore; from: Month }
   | { kind: 'settleCorrection'; correctionId: string }
   | { kind: 'anchorEditor'; poolId: string; from: Month }
+  | { kind: 'paymentChange'; postId: string; lastMonth: Month; dismissKey?: string }
 
 export interface Flag {
   key: string
@@ -32,6 +33,8 @@ export interface Flag {
   body: string
   primary?: { label: string; action: FlagAction }
   secondary?: { label: string; action: FlagAction }
+  /** Tredje mulighed, vist som link. */
+  extra?: { label: string; action: FlagAction }
   personId?: PersonId
   /** Til sortering. */
   month?: Month
@@ -107,10 +110,11 @@ export function computeFlags(data: BudgetData, today: ISODate, viewer: Viewer): 
           key, type: 'UNEXPECTED_CHARGE', severity: 'warning', month: m,
           title: `${post.name} blev trukket i ${mLabel(m)} – der var ikke forventet træk`,
           body: target
-            ? `Næste forventede træk er i ${mLabel(target)}. Hører det til dér, så flyt det.`
-            : 'Tjek om trækket hører til en anden måned eller om budgettet skal rettes.',
+            ? `Næste forventede træk er i ${mLabel(target)}. Hører det til dér, så flyt det. Er betalingen ændret (ny frekvens eller nyt beløb), så opret en ny betalingsaftale.`
+            : 'Tjek om trækket hører til en anden måned. Er betalingen ændret (ny frekvens eller nyt beløb), så opret en ny betalingsaftale.',
           primary: target ? { label: `Flyt til ${mLabel(target)}`, action: { kind: 'moveAllocations', postId: post.id, from: m, to: target } } : undefined,
           secondary: { label: 'Det er korrekt', action: dismiss(key) },
+          extra: { label: 'Er betalingsaftalen ændret (fx lån omlagt)?', action: { kind: 'paymentChange', postId: post.id, lastMonth: m, dismissKey: key } },
         })
         continue
       }
@@ -159,9 +163,10 @@ export function computeFlags(data: BudgetData, today: ISODate, viewer: Viewer): 
           flags.push({
             key, type: 'MISSING_CHARGE', severity: 'warning', month: m,
             title: `Forventet træk mangler: ${post.name} (${mLabel(m)}, ca. ${formatOre(exp)})`,
-            body: `Det plejer at komme omkring den ${t.day}. Er det trukket under en anden tekst, så ret kategorien.`,
+            body: `Det plejer at komme omkring den ${t.day}. Er det trukket under en anden tekst, så ret kategorien. Er aftalen ændret eller stoppet, så opret en ny betalingsaftale.`,
             primary: { label: 'Se posteringer', action: { kind: 'navigate', path: '/posteringer' } },
             secondary: { label: 'Afvis', action: dismiss(key) },
+            extra: { label: 'Er betalingsaftalen ændret?', action: { kind: 'paymentChange', postId: post.id, lastMonth: addMonths(m, -1), dismissKey: key } },
           })
         }
       }

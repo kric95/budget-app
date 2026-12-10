@@ -22,7 +22,7 @@ const FLAG_MODE: Record<Post['flagMode'], string> = {
 export function PostDrawer({ post, year, onClose }: { post: Post | null; year: number; onClose: () => void }) {
   const { data, canEdit } = useData()
   const b = useBasics()
-  const { openWizard } = useDialogs()
+  const { openWizard, openPaymentChange } = useDialogs()
   const [editing, setEditing] = useState(false)
   if (!post) return null
   // Vis altid den nyeste udgave af posten
@@ -49,6 +49,11 @@ export function PostDrawer({ post, year, onClose }: { post: Post | null; year: n
         {canEdit && (
           <Button variant="primary" block icon={<Pencil size={16} />} onClick={() => { const id = post!.id; onClose(); openWizard({ postId: id, from: monthOf(getToday()) }) }}>
             Ændr beløb
+          </Button>
+        )}
+        {canEdit && !post.archived && (
+          <Button variant="secondary" block onClick={() => { const id = post!.id; onClose(); openPaymentChange({ postId: id, lastMonth: monthOf(getToday()) }) }}>
+            Ny betalingsaftale… (ny frekvens fra en bestemt måned)
           </Button>
         )}
 

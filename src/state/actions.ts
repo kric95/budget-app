@@ -1,7 +1,9 @@
 // Rene handlinger: (data, args) => nyData. Flere kommer i Fase 4–5 (PLAN.md 8.2).
 import type { Allocation, BudgetData, Correction, Month, PersonId, PoolAnchor, Post, Rule } from '../types'
 import { formatOre, toOre } from '../engine/money'
-import { poolBudget } from '../engine/budget'
+import { poolBudget, postMonthly } from '../engine/budget'
+import { previewPostChange } from '../engine/changes'
+import { addMonths, formatMonthShort } from '../engine/months'
 import { applyImport, supersededRules, type ImportPlan } from '../engine/matching'
 
 export interface Action {
@@ -176,4 +178,50 @@ export { applyPostChange } from '../engine/changes'
 
 export function undismissFlag(data: BudgetData, key: string): BudgetData {
   return { ...data, dismissedFlags: data.dismissedFlags.filter((k) => k !== key) }
+}
+
+// ---------- Ny betalingsaftale (fx omlagt lån: ny frekvens og nyt beløb fra en bestemt måned) ----------
+
+export interface PaymentAgreementChange {
+  postId: string
+  /** Sidste måned den gamle aftale gælder (dens budget sættes til 0 fra måneden efter). */
+  lastMonth: Month
+  /** Første måned for den nye aftale. */
+  start: Month
+  /** Nyt månedsbeløb (øre, udglattet). */
+  newMonthly: number
+  schedule: Post['schedule']
+  name: string
+  note?: string
+}
+
+/**
+ * Afslutter en udgifts aftale og opretter en ny udgift med ny frekvens og nyt beløb.
+ * Fordelinger og senere aftaler holdes i balance via ændringsguidens regler (PLAN.md 8.1, "Følg aftalen").
+ */
+export function changePaymentAgreement(data: BudgetData, c: PaymentAgreementChange): { data: BudgetData; newPostId: string } {
+  const old = data.posts.find((p) => p.id === c.postId)
+  if (!old) throw new ActionError('Ukendt udgift')
+  const stop = addMonths(c.lastMonth, 1)
+  let d = data
+  if (postMonthly(old, stop) !== 0 || old.amounts.some((v) => v.from > stop && v.monthly !== 0)) {
+    d = previewPostChange(d, old.id, 0, stop, { mode: 'rule' }).newData
+    // Senere versioner af den gamle aftale nulstilles også
+    d = { ...d, posts: d.posts.map((p) => (p.id === old.id ? { ...p, amounts: p.amounts.map((v) => (v.from > stop ? { ...v, monthly: 0 } : v)) } : p)) }
+  }
+  const oldNote = `Aftalen sluttede efter ${formatMonthShort(c.lastMonth)} – afløst af "${c.name}"${c.note ? `. ${c.note}` : ''}`
+  d = updatePost(d, old.id, { archived: true, note: old.note ? `${old.note} · ${oldNote}` : oldNote })
+  let id = old.id + '-ny'
+  for (let i = 2; d.posts.some((p) => p.id === id); i++) id = `${old.id}-ny${i}`
+  const fresh: Post = {
+    id, name: c.name, categoryId: old.categoryId, poolId: old.poolId, schedule: c.schedule,
+    amounts: [{ from: c.start, monthly: 0 }], flagMode: old.flagMode,
+    ...(old.tolerancePct !== undefined ? { tolerancePct: old.tolerancePct } : {}),
+    archived: false, order: old.order, ...(c.note ? { note: c.note } : {}),
+  }
+  d = addPost(d, fresh)
+  d = previewPostChange(d, id, c.newMonthly, c.start, { mode: 'rule' }).newData
+  // previewPostChange beholder versionen "0 fra start" som erstattet – fjern evt. dublet
+  d = { ...d, posts: d.posts.map((p) => (p.id === id ? { ...p, amounts: p.amounts.filter((v, i, xs) => xs.findIndex((x) => x.from === v.from) === i) } : p)) }
+  return { data: d, newPostId: id }
 }
