@@ -106,6 +106,8 @@ export interface Transaction {
   importId?: string
   allocations: Allocation[]
   status: 'auto' | 'confirmed' | 'needs-review'
+  /** Fri tekst: hvad posteringen dækker over (tilføjet efter PLAN.md på Kristoffers ønske). */
+  note?: string
 }
 
 export interface Correction {

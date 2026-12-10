@@ -3,10 +3,10 @@ import { Pencil, Sparkles, XCircle } from 'lucide-react'
 import type { Transaction } from '../types'
 import { useData } from '../state/DataContext'
 import { useToday } from '../state/useDerived'
-import { addRule, allocateTransaction, clearAllocation, setAllocationMonth } from '../state/actions'
+import { addRule, allocateTransaction, clearAllocation, setAllocationMonth, setTransactionNote } from '../state/actions'
 import { formatKr } from '../engine/money'
 import { formatDate } from '../engine/months'
-import { Amount, Badge, Button, Drawer, MonthPicker, useToast } from '../ui'
+import { Amount, Badge, Button, Drawer, MonthPicker, TextField, useToast } from '../ui'
 import { AllocationChip } from './AllocationChip'
 import { CategorizePanel } from './CategorizePanel'
 import { RuleDialog } from './RuleDialog'
@@ -24,7 +24,8 @@ export function TransactionDrawer({ txId, onClose }: { txId: string | null; onCl
   const [editing, setEditing] = useState(false)
   const [ruleOpen, setRuleOpen] = useState(false)
   const tx = data.transactions.find((t) => t.id === txId) ?? null
-  const close = () => { setEditing(false); onClose() }
+  const [noteDraft, setNoteDraft] = useState<string | null>(null)
+  const close = () => { setEditing(false); setNoteDraft(null); onClose() }
   if (!tx) return null
   const imp = data.importLog.find((i) => i.id === tx.importId)
   const showEditor = editing || tx.allocations.length === 0
@@ -43,6 +44,29 @@ export function TransactionDrawer({ txId, onClose }: { txId: string | null; onCl
             <span className="muted">{STATUS[tx.status]}</span>
           </div>
         </div>
+
+        <section className="stack-sm">
+          <h3>Note</h3>
+          {canEdit && noteDraft !== null ? (
+            <div className="stack-sm">
+              <TextField label="Hvad dækker posteringen over?" value={noteDraft} onChange={setNoteDraft} autoFocus
+                placeholder="fx Tilbagebetaling af for meget betalt forsikring på den gamle bil" />
+              <div className="row">
+                <Button size="sm" variant="primary" onClick={() => {
+                  dispatch({ message: `Note: ${tx.text}`, apply: (d) => setTransactionNote(d, tx.id, noteDraft) })
+                  setNoteDraft(null)
+                  toast(noteDraft.trim() ? 'Noten er gemt' : 'Noten er fjernet')
+                }}>Gem note</Button>
+                <Button size="sm" variant="ghost" onClick={() => setNoteDraft(null)}>Annullér</Button>
+              </div>
+            </div>
+          ) : (
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              {tx.note ? <p className="note-text">{tx.note}</p> : <p className="muted small">Ingen note.</p>}
+              {canEdit && <Button size="sm" variant="ghost" icon={<Pencil size={14} />} onClick={() => setNoteDraft(tx.note ?? '')}>{tx.note ? 'Ret note' : 'Tilføj note'}</Button>}
+            </div>
+          )}
+        </section>
 
         <section className="stack-sm">
           <h3>Kategori</h3>
@@ -78,7 +102,7 @@ export function TransactionDrawer({ txId, onClose }: { txId: string | null; onCl
                   tx={tx}
                   today={today}
                   onDone={(r) => {
-                    dispatch({ message: `Kategori: ${tx.text} → ${r.label}`, apply: (d) => allocateTransaction(d, tx.id, r.allocations, r.rule) })
+                    dispatch({ message: `Kategori: ${tx.text} → ${r.label}`, apply: (d) => allocateTransaction(d, tx.id, r.allocations, r.rule, r.txNote) })
                     setEditing(false)
                     toast(r.note ?? `Gemt: ${r.label}`)
                   }}

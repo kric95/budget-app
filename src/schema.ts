@@ -76,6 +76,7 @@ const transaction = z.object({
   importId: z.string().optional(),
   allocations: z.array(allocation),
   status: z.enum(['auto', 'confirmed', 'needs-review']),
+  note: z.string().optional(),
 })
 
 const correction = z.object({

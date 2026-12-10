@@ -38,11 +38,13 @@ export function importTransactions(data: BudgetData, plan: ImportPlan, fileName:
 }
 
 /** Sætter kategorien på en postering (status 'confirmed'). Allocation på udligning → udligningen er afregnet. */
-export function allocateTransaction(data: BudgetData, txId: string, allocations: Allocation[], rememberRule?: Rule): BudgetData {
+export function allocateTransaction(data: BudgetData, txId: string, allocations: Allocation[], rememberRule?: Rule, note?: string): BudgetData {
   const settle = new Set(allocations.flatMap((a) => (a.kind === 'correction' ? [a.correctionId] : [])))
   return {
     ...data,
-    transactions: data.transactions.map((t) => (t.id === txId ? { ...t, allocations, status: 'confirmed' } : t)),
+    transactions: data.transactions.map((t) =>
+      t.id === txId ? withNote({ ...t, allocations, status: 'confirmed' as const }, note ?? t.note) : t,
+    ),
     corrections: settle.size ? data.corrections.map((c) => (settle.has(c.id) ? { ...c, settled: true } : c)) : data.corrections,
     rules: rememberRule ? withLearnedRule(data, rememberRule) : data.rules,
   }
@@ -52,6 +54,17 @@ export function allocateTransaction(data: BudgetData, txId: string, allocations:
 export function withLearnedRule(data: BudgetData, rule: Rule): Rule[] {
   const old = new Set(supersededRules(data, rule).map((r) => r.id))
   return [...data.rules.filter((r) => !old.has(r.id)), rule]
+}
+
+function withNote<T extends { note?: string }>(t: T, note: string | undefined): T {
+  const n = note?.trim()
+  const { note: _old, ...rest } = t
+  return (n ? { ...rest, note: n } : rest) as T
+}
+
+/** Sæt eller fjern noten på en postering. */
+export function setTransactionNote(data: BudgetData, txId: string, note: string): BudgetData {
+  return { ...data, transactions: data.transactions.map((t) => (t.id === txId ? withNote(t, note) : t)) }
 }
 
 export function clearAllocation(data: BudgetData, txId: string): BudgetData {

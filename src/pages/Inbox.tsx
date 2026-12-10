@@ -56,7 +56,7 @@ export default function Inbox() {
           onDone={(r) => {
             dispatch({
               message: `Kategori: ${tx.text} → ${r.label}${r.rule ? ' (ny regel)' : ''}`,
-              apply: (d) => allocateTransaction(d, tx.id, r.allocations, r.rule),
+              apply: (d) => allocateTransaction(d, tx.id, r.allocations, r.rule, r.txNote),
             })
             toast(r.note ?? `"${tx.text}" → ${r.label}${r.rule ? ' · reglen huskes' : ''}`)
           }}

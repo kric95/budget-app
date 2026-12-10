@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Receipt, Search } from 'lucide-react'
+import { Receipt, Search, StickyNote } from 'lucide-react'
 import type { Transaction } from '../types'
 import { useData } from '../state/DataContext'
 import { useSelectedMonth } from '../state/useDerived'
@@ -31,7 +31,7 @@ export default function Transactions() {
       .filter((t) => monthOf(t.date) === month || t.allocations.some((a) => a.month === month))
       .filter((t) => status === 'all' || t.status === status)
       .filter((t) => !category || t.allocations.some((a) => a.kind === 'post' && postCat.get(a.postId) === category))
-      .filter((t) => !q || t.text.toLowerCase().includes(q) || String(Math.abs(t.amount)).includes(q))
+      .filter((t) => !q || t.text.toLowerCase().includes(q) || (t.note ?? '').toLowerCase().includes(q) || String(Math.abs(t.amount)).includes(q))
       .sort((a, b) => (a.date === b.date ? b.seq - a.seq : a.date < b.date ? 1 : -1))
   }, [data, month, status, category, query])
 
@@ -56,7 +56,7 @@ export default function Transactions() {
         </select>
         <div className="input-wrap search">
           <Search size={16} className="search-icon" aria-hidden />
-          <input className="input" placeholder="Søg i tekst eller beløb" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Søg" />
+          <input className="input" placeholder="Søg i tekst, note eller beløb" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Søg" />
         </div>
       </div>
       <Card>
@@ -65,7 +65,7 @@ export default function Transactions() {
           rows={rows}
           rowKey={(t) => t.id}
           onRowClick={(t) => setOpen(t.id)}
-          mobileTitle={(t) => t.text}
+          mobileTitle={(t) => (t.note ? <>{t.text}<span className="tx-note"><StickyNote size={12} aria-label="Note" /> {t.note}</span></> : t.text)}
           empty={
             <EmptyState icon={<Receipt size={22} />} title="Ingen posteringer">
               {data.transactions.some((t) => t.source === 'nordea-csv')
@@ -77,7 +77,12 @@ export default function Transactions() {
             { key: 'date', header: 'Dato', render: (t) => formatDate(t.date, true) },
             {
               key: 'text', header: 'Tekst', hideOnMobile: true,
-              render: (t) => <span className="row" style={{ gap: 6 }}>{t.text}{t.source === 'excel' && <Badge tone="neutral">Fra Excel</Badge>}</span>,
+              render: (t) => (
+                <span>
+                  <span className="row" style={{ gap: 6 }}>{t.text}{t.source === 'excel' && <Badge tone="neutral">Fra Excel</Badge>}</span>
+                  {t.note && <span className="tx-note" title={t.note}><StickyNote size={12} aria-label="Note" /> {t.note}</span>}
+                </span>
+              ),
             },
             { key: 'amount', header: 'Beløb', align: 'right', render: (t) => <Amount kr={t.amount} /> },
             { key: 'alloc', header: 'Udgift/Overførsel', render: (t) => <AllocationChips data={data} allocations={t.allocations} /> },

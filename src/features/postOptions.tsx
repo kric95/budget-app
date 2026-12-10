@@ -3,14 +3,21 @@ import type { ComboOption } from '../ui'
 import { Dot } from '../ui'
 
 /** Aktive udgifter som søgbare valg, grupperet efter kategori. */
-export function postOptions(data: BudgetData, includeArchived = false): ComboOption[] {
+export function postOptions(data: BudgetData, includeArchived = true): ComboOption[] {
   const cats = [...data.categories].sort((a, b) => a.order - b.order)
-  return cats.flatMap((c) =>
+  const active = cats.flatMap((c) =>
     data.posts
-      .filter((p) => p.categoryId === c.id && (includeArchived || !p.archived))
+      .filter((p) => p.categoryId === c.id && !p.archived)
       .sort((a, b) => a.order - b.order)
       .map((p) => ({ value: p.id, label: p.name, group: c.name, prefix: <Dot color={c.color} /> })),
   )
+  if (!includeArchived) return active
+  const archived = cats.flatMap((c) =>
+    data.posts
+      .filter((p) => p.categoryId === c.id && p.archived)
+      .map((p) => ({ value: p.id, label: p.name, group: 'Ophørte udgifter', prefix: <Dot color={c.color} />, hint: c.name })),
+  )
+  return [...active, ...archived]
 }
 
 export function lineOptions(data: BudgetData): ComboOption[] {

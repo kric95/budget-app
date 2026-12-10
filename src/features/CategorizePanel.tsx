@@ -16,6 +16,8 @@ export interface CategorizeResult {
   label: string
   /** Hvis en ny regel deler tekst med en eksisterende: forklaring. */
   note?: string
+  /** Brugerens note om posteringen. */
+  txNote?: string
 }
 
 interface Props {
@@ -41,6 +43,7 @@ export function CategorizePanel({ data, tx, today, onDone, hotkeys }: Props) {
   const [token, setToken] = useState(() => suggestToken(tx.text))
   const [min, setMin] = useState<number | null>(null)
   const [max, setMax] = useState<number | null>(null)
+  const [txNote, setTxNote] = useState(tx.note ?? '')
 
   // Nulstil når posteringen skifter (indbakken viser én ad gangen)
   useEffect(() => {
@@ -51,6 +54,7 @@ export function CategorizePanel({ data, tx, today, onDone, hotkeys }: Props) {
     setToken(suggestToken(tx.text))
     setMin(null)
     setMax(null)
+    setTxNote(tx.note ?? '')
   }, [tx.id])
 
   const sugg = useMemo(() => suggestions(data, tx), [data, tx])
@@ -75,7 +79,7 @@ export function CategorizePanel({ data, tx, today, onDone, hotkeys }: Props) {
   const finish = (allocations: Allocation[], target: RuleTarget | null) => {
     const label = allocations.length > 1 ? `opdelt på ${allocations.length}` : allocationLabel(data, allocations[0]).label
     const { rule, note } = target ? buildRule(target) : {}
-    onDone({ allocations, rule, label, note })
+    onDone({ allocations, rule, label, note, txNote: txNote.trim() || undefined })
   }
 
   const choosePost = (postId: string, refund = false) =>
@@ -127,6 +131,13 @@ export function CategorizePanel({ data, tx, today, onDone, hotkeys }: Props) {
 
   return (
     <div className="stack">
+      <TextField
+        label="Note (valgfri)"
+        value={txNote}
+        onChange={setTxNote}
+        placeholder="fx Tilbagebetaling af for meget betalt forsikring på den gamle bil"
+        hint="Hvad dækker posteringen over? Skriv noten først – den gemmes, når du vælger kategori nedenfor."
+      />
       {sugg.length > 0 && (
         <div className="suggestions">
           {sugg.map((s, i) => {
@@ -215,8 +226,8 @@ export function CategorizePanel({ data, tx, today, onDone, hotkeys }: Props) {
             const label = `opdelt på ${allocs.length}`
             if (template) {
               const { rule, note } = buildRule(template, true)
-              onDone({ allocations: allocs, rule: rule ?? undefined, label, note })
-            } else onDone({ allocations: allocs, label })
+              onDone({ allocations: allocs, rule: rule ?? undefined, label, note, txNote: txNote.trim() || undefined })
+            } else onDone({ allocations: allocs, label, txNote: txNote.trim() || undefined })
           }}
         />
       )}
