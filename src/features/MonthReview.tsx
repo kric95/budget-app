@@ -284,6 +284,29 @@ function FixedRow({ f, data, onSeen, onUnsee, onUpdate }: { f: FixedPayment; dat
 }
 
 function VariableRow({ v, person, onCreate, onSeen, onUnsee }: { v: VariableCost; person: (id: string) => string; onCreate: () => void; onSeen: () => void; onUnsee: () => void }) {
+  if (v.running) {
+    const r = v.running
+    const cur = r.months.at(-1)!
+    return (
+      <div className={`review-item${r.balance >= 0 ? ' seen' : ''}`}>
+        <div className="ri-main">
+          <div className="ri-title">{v.post.name}<InfoTip text={`Løbende saldo siden ${formatMonth(r.from)}: budget + indbetalinger med teksten "el til bil" − trukne elregninger. Overskud føres videre til næste måned.`} /></div>
+          <div className="ri-figures num">
+            <span><span className="muted">Saldo</span> <strong>{formatOre(r.balance, { sign: true })}</strong></span>
+            <span><span className="muted">{monthName(v.month)}: trukket</span> {kr(cur.charges)}</span>
+            <span><span className="muted">budget</span> {kr(cur.budget)}</span>
+            {cur.deposits > 0 && <span><span className="muted">indbetalt</span> {kr(cur.deposits)}</span>}
+          </div>
+          {r.balance >= 0 ? (
+            <div className="ri-summary ok-text"><Check size={14} /> {r.balance > 0 ? `Overskud på ${kr(r.balance)} – føres videre (kan betales tilbage ved årsopgørelsen)` : 'Går præcis op'}</div>
+          ) : (
+            <div className="ri-summary warn">Mangler {kr(-r.balance)}. Overfør beløbet med teksten "el til bil" – så kategoriseres det automatisk.</div>
+          )}
+        </div>
+        {r.balance < 0 && <div className="ri-actions"><SeenButtons isSeen={v.handled} onSeen={onSeen} onUnsee={onUnsee} /></div>}
+      </div>
+    )
+  }
   const over = v.over > 0
   const who = Object.entries(v.perPerson).map(([pid, o]) => `${person(pid)} overfører ${kr(o)} ekstra`).join(' og ')
   return (

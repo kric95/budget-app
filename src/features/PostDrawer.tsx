@@ -7,6 +7,7 @@ import { chargeFactor, expectedCharge } from '../engine/budget'
 import { paid } from '../engine/paid'
 import { formatKr, formatOre } from '../engine/money'
 import { formatMonthShort, yearMonths } from '../engine/months'
+import { runningBalance } from '../engine/running'
 import { Badge, Button, Dot, Drawer, scheduleLabel } from '../ui'
 import { monthOf } from '../engine/months'
 import { getToday } from '../engine/today'
@@ -36,6 +37,7 @@ export function PostDrawer({ post, year, onClose }: { post: Post | null; year: n
       (r.target.kind === 'split' && (r.target.remainderPostId === post.id || r.target.parts.some((p) => p.postId === post.id))),
   )
   const months = yearMonths(year).map((m) => ({ m, exp: expectedCharge(post, m), paid: paid(data, post.id, m) }))
+  const running = runningBalance(data, post, monthOf(getToday()))
 
   return (
     <Drawer open onClose={onClose} title={post.name}>
@@ -68,6 +70,27 @@ export function PostDrawer({ post, year, onClose }: { post: Post | null; year: n
             ))}
           </ol>
         </section>
+
+        {running && (
+          <section>
+            <h3 style={{ marginBottom: 8 }}>Løbende saldo siden {formatMonthShort(running.from)}</h3>
+            <p className="small muted" style={{ marginBottom: 8 }}>Budget + indbetalinger − træk, ført videre fra måned til måned.</p>
+            <table className="table" style={{ border: '1px solid var(--border)', borderRadius: 8 }}>
+              <thead><tr><th>Måned</th><th className="r">Budget</th><th className="r">Indbetalt</th><th className="r">Trukket</th><th className="r">Saldo</th></tr></thead>
+              <tbody>
+                {running.months.map((r) => (
+                  <tr key={r.month}>
+                    <td>{formatMonthShort(r.month)}</td>
+                    <td className="r">{formatOre(r.budget)}</td>
+                    <td className="r">{r.deposits ? formatOre(r.deposits) : <span className="subtle">–</span>}</td>
+                    <td className="r">{r.charges ? formatOre(r.charges) : <span className="subtle">–</span>}</td>
+                    <td className="r" style={{ color: r.balance < 0 ? 'var(--danger-text)' : undefined }}><strong>{formatOre(r.balance, { sign: true })}</strong></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
 
         <section>
           <h3 style={{ marginBottom: 8 }}>{year}: forventet og trukket</h3>

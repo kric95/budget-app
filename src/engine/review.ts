@@ -10,6 +10,7 @@ import { bankAmount, received } from './transfers'
 import { activeAnchor, expectedTransfer, findPool, otherPerson } from './pools'
 import { csvTransactions, expectedDate, latestCsvDate, lineTiming } from './balance'
 import { computeFlags, type Flag } from './flags'
+import { runningBalance, type RunningBalance } from './running'
 
 export type FixedStatus = 'new-price' | 'off-budget' | 'changed' | 'unchanged'
 
@@ -41,6 +42,8 @@ export interface VariableCost {
   perPerson: Record<PersonId, Ore>
   correctionMonth: Month
   handled: boolean
+  /** Udgifter med løbende saldo (fx El til bil): saldoen til og med måneden. */
+  running?: RunningBalance
 }
 
 export type TransferIssueKind = 'setup' | 'received' | 'shortfall' | 'missing'
@@ -108,6 +111,16 @@ export function reviewMonth(data: BudgetData, m: Month, today: ISODate, viewer: 
   const variable: VariableCost[] = []
   for (const post of data.posts) {
     const got = paid(data, post.id, m)
+    // Løbende saldo (fx El til bil): vis altid fra startmåneden; "mangler" når saldoen er negativ
+    const running = runningBalance(data, post, m)
+    if (running) {
+      const key = `RUNNING:${post.id}:${m}:${running.balance}`
+      variable.push({
+        key, post, month: m, paid: got, budget: expectedCharge(post, m), over: -running.balance,
+        perPerson: {}, correctionMonth: addMonths(m, 1), handled: running.balance >= 0 || seen.has(key), running,
+      })
+      continue
+    }
     const hasAlloc = data.transactions.some((t) => t.allocations.some((a) => a.kind === 'post' && a.postId === post.id && a.month === m))
     if (!hasAlloc) continue
     const budget = expectedCharge(post, m)

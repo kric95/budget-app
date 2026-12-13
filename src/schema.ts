@@ -33,6 +33,7 @@ const post = z.object({
   archived: z.boolean(),
   order: z.number(),
   note: z.string().optional(),
+  runningFrom: month.optional(),
 })
 
 const pool = z.object({
@@ -71,7 +72,7 @@ const transaction = z.object({
   amount: z.number(),
   text: z.string(),
   balance: z.number().nullable(),
-  source: z.enum(['excel', 'nordea-csv']),
+  source: z.enum(['excel', 'nordea-csv', 'manual']),
   seq: z.number(),
   importId: z.string().optional(),
   allocations: z.array(allocation),

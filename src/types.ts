@@ -57,6 +57,11 @@ export interface Post {
   archived: boolean
   order: number
   note?: string
+  /**
+   * Løbende saldo fra denne måned: budget + indbetalinger − træk føres videre fra måned til måned
+   * (fx El til bil, hvor ekstra forbrug dækkes af løbende indbetalinger). Tilføjet efter PLAN.md.
+   */
+  runningFrom?: Month
 }
 
 /** En fast aftale om, hvordan en pulje deles på overførselslinjer fra en given måned. */
@@ -101,7 +106,7 @@ export interface Transaction {
   amount: number
   text: string
   balance: number | null
-  source: 'excel' | 'nordea-csv'
+  source: 'excel' | 'nordea-csv' | 'manual'
   seq: number
   importId?: string
   allocations: Allocation[]

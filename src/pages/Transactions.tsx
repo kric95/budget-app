@@ -79,7 +79,7 @@ export default function Transactions() {
               key: 'text', header: 'Tekst', hideOnMobile: true,
               render: (t) => (
                 <span>
-                  <span className="row" style={{ gap: 6 }}>{t.text}{t.source === 'excel' && <Badge tone="neutral">Fra Excel</Badge>}</span>
+                  <span className="row" style={{ gap: 6 }}>{t.text}{t.source === 'excel' && <Badge tone="neutral">Fra Excel</Badge>}{t.source === 'manual' && <Badge tone="neutral">Manuel</Badge>}</span>
                   {t.note && <span className="tx-note" title={t.note}><StickyNote size={12} aria-label="Note" /> {t.note}</span>}
                 </span>
               ),

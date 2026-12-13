@@ -4,6 +4,7 @@ import { useData } from '../state/DataContext'
 import { useBasics, useSelectedMonth, useToday } from '../state/useDerived'
 import { addCorrection } from '../state/actions'
 import { yearSettlement, type SettlementProposal } from '../engine/settlement'
+import { runningBalance } from '../engine/running'
 import { formatOre, fromOre } from '../engine/money'
 import { formatMonth, monthName, monthOf, yearOf } from '../engine/months'
 import { newId } from '../engine/ids'
@@ -109,6 +110,23 @@ export default function YearSettlement() {
                 <p className="ok-text small"><CheckCircle2 size={16} /> Intet at udligne{ps.settled !== 0 ? ' – det er allerede gjort' : ''}.</p>
               )}
             </div>
+          </Card>
+        )
+      })}
+
+      {data.posts.filter((p) => p.runningFrom).map((p) => {
+        const r = runningBalance(data, p, year < yearOf(cur) ? `${year}-12` : cur)
+        if (!r) return null
+        return (
+          <Card key={p.id} className="card-pad">
+            <strong>{p.name}: løbende saldo {formatOre(r.balance, { sign: true })}</strong>
+            <p className="small muted" style={{ marginTop: 4 }}>
+              {r.balance > 0
+                ? `Der er indbetalt ${formatOre(r.balance)} mere end brugt siden ${formatMonth(r.from)}. Det kan betales tilbage nu eller føres videre.`
+                : r.balance < 0
+                  ? `Der mangler ${formatOre(-r.balance)} siden ${formatMonth(r.from)} – overfør beløbet med teksten "el til bil".`
+                  : 'Går præcis op.'}
+            </p>
           </Card>
         )
       })}

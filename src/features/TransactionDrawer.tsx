@@ -40,7 +40,7 @@ export function TransactionDrawer({ txId, onClose }: { txId: string | null; onCl
             {tx.balance !== null && ` · saldo efter ${formatKr(tx.balance)}`}
           </div>
           <div className="row small" style={{ marginTop: 8, gap: 6 }}>
-            {tx.source === 'excel' ? <Badge tone="neutral">Fra Excel</Badge> : <Badge tone="neutral">Nordea{imp ? ` · ${imp.fileName}` : ''}</Badge>}
+            {tx.source === 'excel' ? <Badge tone="neutral">Fra Excel</Badge> : tx.source === 'manual' ? <Badge tone="neutral">Manuel</Badge> : <Badge tone="neutral">Nordea{imp ? ` · ${imp.fileName}` : ''}</Badge>}
             <span className="muted">{STATUS[tx.status]}</span>
           </div>
         </div>
