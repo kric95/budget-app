@@ -3,7 +3,7 @@ import type { Month } from '../types'
 import type { FlagAction } from '../engine/flags'
 import { useData } from '../state/DataContext'
 import { useToday } from '../state/useDerived'
-import { dismissFlag, moveAllocations, settleCorrection } from '../state/actions'
+import { dismissFlag, moveAllocations, setAllocationMonth, settleCorrection } from '../state/actions'
 import { navigate } from '../router/hashRouter'
 import { formatMonthShort } from '../engine/months'
 import { useToast } from '../ui'
@@ -68,6 +68,9 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
           return toast('Markeret som afregnet')
         case 'anchorEditor':
           return setOpen({ kind: 'anchor', input: { poolId: a.poolId, from: a.from } })
+        case 'moveTxAllocation':
+          dispatch({ message: `Flyt: ${a.label} til ${formatMonthShort(a.to)}`, apply: (d) => setAllocationMonth(d, a.txId, a.index, a.to) })
+          return toast(`${a.label} tæller nu i ${formatMonthShort(a.to)}`)
         case 'paymentChange':
           return setOpen({ kind: 'payment', input: { postId: a.postId, lastMonth: a.lastMonth, dismissKey: a.dismissKey } })
       }

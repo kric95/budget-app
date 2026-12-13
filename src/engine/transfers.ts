@@ -2,6 +2,7 @@ import type { BudgetData, ISODate, Month, PersonId, TransferLine } from '../type
 import { toOre, type Ore } from './money'
 import { versionAt } from './budget'
 import { expectedTransfer } from './pools'
+import { csvTransactions, expectedDate, lineTiming } from './balance'
 
 /** "Sat op i banken" (øre). */
 export function bankAmount(line: TransferLine, m: Month): Ore {
@@ -101,6 +102,10 @@ export function transferStatus(
   if (expected !== bank) return { ...base, kind: 'fix', diff: expected - bank }
   if (m < data.settings.importStartDate.slice(0, 7)) return { ...base, kind: 'assumed', diff: 0 }
   const cur = today.slice(0, 7)
+  // Forventet dato ud fra lært timing; ligger den før første importerede postering, kan vi ikke vide det
+  const when = expectedDate(m, lineTiming(data, line.id) ?? { day: 1, monthOffset: 0 })
+  const firstCsv = csvTransactions(data)[0]?.date ?? null
+  if (firstCsv && when < firstCsv) return { ...base, kind: 'assumed', diff: 0 }
   const covered = lastCsvDate !== null && lastCsvDate >= `${m}-05`
   const due = m < cur || (m === cur && Number(today.slice(8, 10)) >= 5)
   if (bank > 0 && due && covered) return { ...base, kind: 'missing', diff: 0 }

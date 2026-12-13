@@ -11,7 +11,7 @@ import { previewPostChange } from './changes'
 export type FlagType =
   | 'IMPORT_NEEDED' | 'INBOX' | 'AMOUNT_CHANGED' | 'UNEXPECTED_CHARGE' | 'MISSING_CHARGE'
   | 'TRANSFER_SETUP_MISMATCH' | 'TRANSFER_RECEIVED_DIFFERS' | 'TRANSFER_MISSING' | 'CORRECTION_DUE'
-  | 'LOW_BALANCE' | 'POOL_CONTROL' | 'OVER_BUDGET'
+  | 'LOW_BALANCE' | 'POOL_CONTROL' | 'OVER_BUDGET' | 'EARLY_CHARGE'
 
 export type Severity = 'error' | 'action' | 'warning' | 'info'
 
@@ -24,6 +24,7 @@ export type FlagAction =
   | { kind: 'settleCorrection'; correctionId: string }
   | { kind: 'anchorEditor'; poolId: string; from: Month }
   | { kind: 'paymentChange'; postId: string; lastMonth: Month; dismissKey?: string }
+  | { kind: 'moveTxAllocation'; txId: string; index: number; to: Month; label: string }
 
 export interface Flag {
   key: string
@@ -145,6 +146,26 @@ export function computeFlags(data: BudgetData, today: ISODate, viewer: Viewer): 
         body: `${formatOre(Math.abs(diff))} ${diff > 0 ? 'mere' : 'mindre'} i ${mLabel(m)}. Er det varigt, skal budgettet${affected} rettes.`,
         primary: { label: 'Opdater budget', action: { kind: 'changeWizard', postId: post.id, newMonthly, from: m } },
         secondary: { label: 'Kun denne gang', action: dismiss(key) },
+      })
+    }
+
+    // EARLY_CHARGE: to træk i samme måned, og næste måned mangler – det sidste er trukket før tid
+    for (const m of months) {
+      const allocs = data.transactions.flatMap((tx) =>
+        tx.allocations.map((a, index) => ({ tx, a, index })).filter((x) => x.a.kind === 'post' && x.a.postId === post.id && x.a.month === m),
+      )
+      if (allocs.length < 2) continue
+      const nextM = addMonths(m, 1)
+      if (expectedCharge(post, nextM) === 0 || hasAllocation(data, post.id, nextM)) continue
+      const last = allocs.sort((x, y) => (x.tx.date === y.tx.date ? x.tx.seq - y.tx.seq : x.tx.date < y.tx.date ? -1 : 1)).at(-1)!
+      if (Number(last.tx.date.slice(8, 10)) < 24) continue
+      const key = `EARLY_CHARGE:${last.tx.id}`
+      flags.push({
+        key, type: 'EARLY_CHARGE', severity: 'warning', month: m,
+        title: `${post.name} er trukket to gange i ${mLabel(m)} – det sidste (${formatDate(last.tx.date)}) hører nok til ${mLabel(nextM)}`,
+        body: `Betalinger trækkes ofte før tid, når den 1. falder i en weekend. Der er intet træk i ${mLabel(nextM)} endnu.`,
+        primary: { label: `Flyt til ${mLabel(nextM)}`, action: { kind: 'moveTxAllocation', txId: last.tx.id, index: last.index, to: nextM, label: post.name } },
+        secondary: { label: 'Det er korrekt', action: dismiss(key) },
       })
     }
 

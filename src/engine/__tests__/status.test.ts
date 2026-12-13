@@ -77,4 +77,12 @@ describe('udbetalinger', () => {
     expect(personExpected(d, 'b', '2030-12')).toBe(5000 + 3000)
     expect(openPayouts(d, 'b', '2030-12')).toBe(10000)
   })
+
+  it('forventet dato før første importerede postering → antaget', () => {
+    const d = data()
+    // la lærer timing: den 30. for næste måned
+    d.transactions.push(tx('t3', '2030-11-30', 100, [{ kind: 'transferLine', lineId: 'la', amount: 100, month: '2030-12' }]))
+    // november-overførslen kom 30. okt. – før første import
+    expect(transferStatus(d, d.transferLines[0], '2030-11', '2030-12-10', '2030-12-01').kind).toBe('assumed')
+  })
 })

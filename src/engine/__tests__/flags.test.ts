@@ -173,4 +173,15 @@ describe('flags', () => {
     expect(f[0].primary).toBeUndefined()
     expect(flags(d, TODAY, { role: 'viewer', personId: 'a' })).toHaveLength(0)
   })
+
+  it('EARLY_CHARGE: to træk i november, intet i december → flyt det sidste', () => {
+    const d = base()
+    d.transactions.push(tx('2030-11-02', -100, [post('x', -100, '2030-11')]), tx('2030-11-30', -100, [post('x', -100, '2030-11')]))
+    const f = of(flags(d), 'EARLY_CHARGE')
+    expect(f).toHaveLength(1)
+    expect(f[0].primary?.action).toMatchObject({ kind: 'moveTxAllocation', index: 0, to: '2030-12' })
+    // Er december allerede trukket, er det ikke "før tid"
+    d.transactions.push(tx('2030-12-01', -100, [post('x', -100, '2030-12')]))
+    expect(of(flags(d), 'EARLY_CHARGE')).toHaveLength(0)
+  })
 })

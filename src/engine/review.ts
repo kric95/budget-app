@@ -124,6 +124,10 @@ export function reviewMonth(data: BudgetData, m: Month, today: ISODate, viewer: 
       })
       continue
     }
+    // To træk i måneden og intet i næste: håndteres af kortet "Flyt til …" under Andet
+    const count = data.transactions.reduce((n, t) => n + t.allocations.filter((a) => a.kind === 'post' && a.postId === post.id && a.month === m).length, 0)
+    const nextM = addMonths(m, 1)
+    if (count >= 2 && expectedCharge(post, nextM) > 0 && !data.transactions.some((t) => t.allocations.some((a) => a.kind === 'post' && a.postId === post.id && a.month === nextM))) continue
     const prev = previousPayment(data, post.id, m)
     const vsPrevious = prev ? got - prev.amount : null
     const vsBudget = got - budget
@@ -181,7 +185,7 @@ export function reviewMonth(data: BudgetData, m: Month, today: ISODate, viewer: 
   }
 
   // Øvrige: genbrug handlingskortene for de typer, der ikke dækkes ovenfor
-  const otherTypes: Flag['type'][] = ['LOW_BALANCE', 'UNEXPECTED_CHARGE', 'MISSING_CHARGE', 'POOL_CONTROL', 'CORRECTION_DUE', 'OVER_BUDGET']
+  const otherTypes: Flag['type'][] = ['LOW_BALANCE', 'EARLY_CHARGE', 'UNEXPECTED_CHARGE', 'MISSING_CHARGE', 'POOL_CONTROL', 'CORRECTION_DUE', 'OVER_BUDGET']
   const variableIds = new Set(data.posts.filter((p) => p.flagMode === 'none').map((p) => p.id))
   const other = computeFlags(data, today, viewer).filter(
     (f) => otherTypes.includes(f.type) && !(f.type === 'OVER_BUDGET' && variableIds.has(f.key.split(':')[1])),
