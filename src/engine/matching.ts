@@ -99,6 +99,8 @@ export function categorize(data: BudgetData, tx: TxLike): Categorization {
   if (!chosen) return { allocations: [], status: 'needs-review' }
   const allocs = applyTarget(data, chosen.target, tx)
   if (!allocs) return { allocations: [], status: 'needs-review' }
+  // Reglen udfylder forslaget, men posteringen skal godkendes (fx en del der varierer hver måned)
+  if (chosen.confirm) return { allocations: allocs, status: 'needs-review', ruleId: chosen.id }
   return { allocations: allocs, status: 'auto', ruleId: chosen.id }
 }
 
@@ -299,4 +301,9 @@ export function supersededRules(data: BudgetData, rule: Rule): Rule[] {
       r.match.textContains.some((t) => toks.has(norm(t))) &&
       rangesOverlap(r.match, rule.match),
   )
+}
+
+/** Regel med påmindelse/godkendelse, der passer på posteringen (til indbakken). */
+export function confirmRuleFor(data: BudgetData, tx: TxLike): Rule | undefined {
+  return candidateRules(data, tx).find((r) => r.confirm)
 }

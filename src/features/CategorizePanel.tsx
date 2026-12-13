@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowDownLeft, Ban, Scissors, Undo2 } from 'lucide-react'
 import type { Allocation, BudgetData, Rule, RuleTarget, Transaction } from '../types'
-import { applyTarget, proposeRule, suggestToken, suggestions, transferMonth, type Suggestion } from '../engine/matching'
+import { applyTarget, confirmRuleFor, proposeRule, suggestToken, suggestions, transferMonth, type Suggestion } from '../engine/matching'
 import { formatKr, formatOre } from '../engine/money'
 import { monthOf } from '../engine/months'
 import { Button, Checkbox, Combobox, Dot, MonthPicker, MoneyField, TextField } from '../ui'
@@ -44,8 +44,13 @@ export function CategorizePanel({ data, tx, today, onDone, hotkeys }: Props) {
   const [min, setMin] = useState<number | null>(null)
   const [max, setMax] = useState<number | null>(null)
   const [txNote, setTxNote] = useState(tx.note ?? '')
-  /** Valgt, men endnu ikke godkendt. */
-  const [pending, setPending] = useState<{ allocations: Allocation[]; target: RuleTarget | null; label: string; forceRule?: boolean } | null>(null)
+  /** Valgt, men endnu ikke godkendt. Forslag fra en regel (posteringen har allerede en opdeling) vises som udgangspunkt. */
+  const fromRule = (): { allocations: Allocation[]; target: RuleTarget | null; label: string; forceRule?: boolean } | null =>
+    tx.status === 'needs-review' && tx.allocations.length > 0
+      ? { allocations: tx.allocations, target: null, label: tx.allocations.length > 1 ? `opdelt på ${tx.allocations.length}` : allocationLabel(data, tx.allocations[0]).label }
+      : null
+  const [pending, setPending] = useState(fromRule)
+  const ruleHint = useMemo(() => confirmRuleFor(data, tx), [data, tx])
 
   // Nulstil når posteringen skifter (indbakken viser én ad gangen)
   useEffect(() => {
@@ -57,7 +62,7 @@ export function CategorizePanel({ data, tx, today, onDone, hotkeys }: Props) {
     setMin(null)
     setMax(null)
     setTxNote(tx.note ?? '')
-    setPending(null)
+    setPending(fromRule())
   }, [tx.id])
 
   const sugg = useMemo(() => suggestions(data, tx), [data, tx])
@@ -157,7 +162,8 @@ export function CategorizePanel({ data, tx, today, onDone, hotkeys }: Props) {
       />
       {pending && (
         <div className="pending-choice" role="status">
-          <div className="pc-label">Dit valg</div>
+          <div className="pc-label">{ruleHint && pending.allocations === tx.allocations ? 'Forslag fra regel' : 'Dit valg'}</div>
+          {ruleHint?.hint && pending.allocations === tx.allocations && <div className="alert alert-info small" style={{ padding: '6px 10px' }}>{ruleHint.hint}</div>}
           <div className="pc-items">
             {pending.allocations.map((a, i) => {
               const l = allocationLabel(data, a)
@@ -172,6 +178,13 @@ export function CategorizePanel({ data, tx, today, onDone, hotkeys }: Props) {
           </div>
           <div className="row">
             <Button variant="primary" onClick={confirm}>Godkend</Button>
+            {pending.allocations.length > 1 && pending.allocations.every((a) => a.kind === 'post') && (
+              <Button variant="secondary" onClick={() => {
+                const posts = pending.allocations as Extract<Allocation, { kind: 'post' }>[]
+                setSplitInitial({ kind: 'split', parts: posts.slice(0, -1).map((a) => ({ postId: a.postId, amount: Math.abs(a.amount) })), remainderPostId: posts.at(-1)!.postId })
+                setSplitOpen(true)
+              }}>Ret opdeling…</Button>
+            )}
             <Button variant="ghost" onClick={() => setPending(null)}>Vælg om</Button>
             {hotkeys && <span className="small muted">eller tryk Enter</span>}
           </div>

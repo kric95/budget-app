@@ -112,6 +112,8 @@ const rule = z.object({
   target: ruleTarget,
   source: z.enum(['seed', 'learned', 'manual']),
   createdAt: isoDate.optional(),
+  confirm: z.boolean().optional(),
+  hint: z.string().optional(),
 })
 
 const importLogEntry = z.object({

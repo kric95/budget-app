@@ -115,4 +115,16 @@ describe('matching', () => {
     expect(suggestions(d, { date: '2031-01-05', amount: -688, text: 'Til Bo' })[0]).toMatchObject({ kind: 'correction', correctionId: 'u1' })
     expect(suggestions(d, { date: '2031-01-05', amount: 688, text: 'Fra Bo' }).some((s) => s.kind === 'correction')).toBe(false)
   })
+
+  it('regel med godkendelse: forslag udfyldes, men posteringen lander i indbakken', () => {
+    const d = data()
+    d.rules.push({ id: 'elr', match: { textContains: ['ADM'], direction: 'out', amountMax: 1499 }, target: { kind: 'split', parts: [{ postId: 'ladeboks', amount: 139 }], remainderPostId: 'el' }, source: 'manual', confirm: true, hint: 'Tilføj El til bil' })
+    const c = categorize(d, { date: '2030-12-01', amount: -880.81, text: 'ADM A/S,' })
+    expect(c.status).toBe('needs-review')
+    expect(c.allocations).toEqual([
+      { kind: 'post', postId: 'ladeboks', amount: -139, month: '2030-12' },
+      { kind: 'post', postId: 'el', amount: -741.81, month: '2030-12' },
+    ])
+    expect(planImport(d, [{ date: '2030-12-01', amount: -880.81, text: 'ADM A/S,', balance: 1 }], 'i').summary).toMatchObject({ needsReview: 1, autoCategorized: 0 })
+  })
 })

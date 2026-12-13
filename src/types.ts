@@ -137,6 +137,10 @@ export interface Rule {
   target: RuleTarget
   source: 'seed' | 'learned' | 'manual'
   createdAt?: ISODate
+  /** Udfyld forslaget, men læg posteringen i indbakken til godkendelse (fx når en del skal justeres hver gang). */
+  confirm?: boolean
+  /** Påmindelse der vises i indbakken, fx "Tilføj El til bil fra Monta". */
+  hint?: string
 }
 
 export interface ImportLogEntry {
