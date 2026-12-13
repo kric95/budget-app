@@ -78,6 +78,9 @@ export function PostDrawer({ post, year, onClose }: { post: Post | null; year: n
             <table className="table" style={{ border: '1px solid var(--border)', borderRadius: 8 }}>
               <thead><tr><th>Måned</th><th className="r">Budget</th><th className="r">Indbetalt</th><th className="r">Trukket</th><th className="r">Saldo</th></tr></thead>
               <tbody>
+                {running.opening !== 0 && (
+                  <tr><td colSpan={4}>Startbeløb (indbetalinger før {formatMonthShort(running.from)})</td><td className="r"><strong>{formatOre(running.opening, { sign: true })}</strong></td></tr>
+                )}
                 {running.months.map((r) => (
                   <tr key={r.month}>
                     <td>{formatMonthShort(r.month)}</td>

@@ -16,6 +16,8 @@ export interface RunningMonth {
 
 export interface RunningBalance {
   from: Month
+  /** Indbetalinger fra før startmåneden, ført med som startbeløb (øre). Træk fra før start tæller ikke. */
+  opening: Ore
   months: RunningMonth[]
   budget: Ore
   deposits: Ore
@@ -30,14 +32,19 @@ export function runningBalance(data: BudgetData, post: Post, to: Month): Running
   const months = monthRange(post.runningFrom, to)
   const dep = new Map<Month, Ore>()
   const chg = new Map<Month, Ore>()
+  let opening = 0
   for (const tx of data.transactions)
     for (const a of tx.allocations) {
-      if (a.kind !== 'post' || a.postId !== post.id || a.month < post.runningFrom || a.month > to) continue
+      if (a.kind !== 'post' || a.postId !== post.id || a.month > to) continue
       const o = toOre(a.amount)
+      if (a.month < post.runningFrom) {
+        if (o > 0) opening += o
+        continue
+      }
       if (o > 0) dep.set(a.month, (dep.get(a.month) ?? 0) + o)
       else chg.set(a.month, (chg.get(a.month) ?? 0) - o)
     }
-  let bal = 0
+  let bal = opening
   const rows = months.map((m) => {
     const budget = postMonthly(post, m)
     const deposits = dep.get(m) ?? 0
@@ -47,6 +54,7 @@ export function runningBalance(data: BudgetData, post: Post, to: Month): Running
   })
   return {
     from: post.runningFrom,
+    opening,
     months: rows,
     budget: rows.reduce((s, r) => s + r.budget, 0),
     deposits: rows.reduce((s, r) => s + r.deposits, 0),

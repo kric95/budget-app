@@ -290,7 +290,7 @@ function VariableRow({ v, person, onCreate, onSeen, onUnsee }: { v: VariableCost
     return (
       <div className={`review-item${r.balance >= 0 ? ' seen' : ''}`}>
         <div className="ri-main">
-          <div className="ri-title">{v.post.name}<InfoTip text={`Løbende saldo siden ${formatMonth(r.from)}: budget + indbetalinger med teksten "el til bil" − trukne elregninger. Overskud føres videre til næste måned.`} /></div>
+          <div className="ri-title">{v.post.name}<InfoTip text={`Løbende saldo siden ${formatMonth(r.from)}: budget + indbetalinger med teksten "el til bil" − trukne elregninger. Overskud føres videre til næste måned.${r.opening ? ` Startbeløb fra tidligere indbetalinger: ${formatOre(r.opening)}.` : ''}`} /></div>
           <div className="ri-figures num">
             <span><span className="muted">Saldo</span> <strong>{formatOre(r.balance, { sign: true })}</strong></span>
             <span><span className="muted">{monthName(v.month)}: trukket</span> {kr(cur.charges)}</span>

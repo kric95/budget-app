@@ -29,6 +29,7 @@ describe('løbende saldo (El til bil)', () => {
       tx('2031-01-15', 150, [post(150, '2031-01')]),
     )
     const r = runningBalance(d, d.posts[0], '2031-01')!
+    expect(r.opening).toBe(0) // træk før start tæller ikke
     expect(r.months.map((m) => m.balance)).toEqual([29746, 29746 + 50000 + 15000 - 90000])
     expect(r.balance).toBe(4746)
     const r2 = runningBalance(d, d.posts[0], '2031-02')!
@@ -47,5 +48,13 @@ describe('løbende saldo (El til bil)', () => {
 
   it('indbetaling med teksten "el til bil" kategoriseres i den måned den betales', () => {
     expect(categorize(data(), { date: '2031-01-15', amount: 150, text: 'El til bil' }).allocations).toEqual([post(150, '2031-01')])
+  })
+
+  it('indbetalinger før start føres med som startbeløb', () => {
+    const d = data()
+    d.transactions.push(tx('2030-10-30', 100, [post(100, '2030-10')]), tx('2030-12-01', -202.54, [post(-202.54, '2030-12')]))
+    const r = runningBalance(d, d.posts[0], '2030-12')!
+    expect(r.opening).toBe(10000)
+    expect(r.balance).toBe(10000 + 50000 - 20254)
   })
 })
