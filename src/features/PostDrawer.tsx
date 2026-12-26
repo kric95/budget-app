@@ -141,7 +141,7 @@ export function PostDrawer({ post, year, onClose }: { post: Post | null; year: n
             <PostSettingsForm post={post} onDone={() => setEditing(false)} />
           ) : (
             <dl className="kv-list">
-              <dt>Trækkes</dt><dd>{scheduleLabel(post)}{chargeFactor(post) !== 1 ? ` (${chargeFactor(post)} mdr. ad gangen)` : ''}</dd>
+              <dt>Trækkes</dt><dd>{scheduleLabel(post)}{chargeFactor(post) !== 1 ? ` (${chargeFactor(post)} mdr. ad gangen)` : ''}{post.chargesFrom ? ` · første træk ${formatMonthShort(post.chargesFrom)}` : ''}</dd>
               <dt>Advarsler</dt><dd>{FLAG_MODE[post.flagMode]}{post.flagMode === 'tolerance' && post.tolerancePct !== undefined ? ` ±${post.tolerancePct} %` : ''}</dd>
               <dt>Fordeling</dt><dd>{pool?.name ?? post.poolId}</dd>
               <dt>Status</dt><dd>{post.archived ? 'Ophørt' : 'Aktiv'}</dd>

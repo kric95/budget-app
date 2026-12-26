@@ -23,6 +23,7 @@ export function chargeFactor(post: Post): number {
 }
 
 export function isChargeMonth(post: Post, m: Month): boolean {
+  if (post.chargesFrom && m < post.chargesFrom) return false
   return post.schedule.type === 'monthly' || post.schedule.months.includes(monthNumber(m))
 }
 

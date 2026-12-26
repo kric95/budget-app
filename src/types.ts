@@ -62,6 +62,8 @@ export interface Post {
    * (fx El til bil, hvor ekstra forbrug dækkes af løbende indbetalinger). Tilføjet efter PLAN.md.
    */
   runningFrom?: Month
+  /** Første måned med træk (fx nyt lån betalt bagud). Budgettet sparer op før, men der forventes intet træk. */
+  chargesFrom?: Month
 }
 
 /** En fast aftale om, hvordan en pulje deles på overførselslinjer fra en given måned. */

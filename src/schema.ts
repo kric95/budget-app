@@ -34,6 +34,7 @@ const post = z.object({
   order: z.number(),
   note: z.string().optional(),
   runningFrom: month.optional(),
+  chargesFrom: month.optional(),
 })
 
 const pool = z.object({

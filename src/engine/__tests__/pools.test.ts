@@ -13,6 +13,13 @@ describe('budget', () => {
     expect(expectedToDate(p, '2030-05')).toBe(30000)
     expect(expectedToDate(p, '2030-06')).toBe(60000)
   })
+  it('første træk: intet forventet træk før chargesFrom, men budgettet sparer op', () => {
+    const p = makePost('loan', 'p', [['2030-12', 100]], { type: 'months', months: [1, 4, 7, 10] })
+    p.chargesFrom = '2031-04'
+    expect(expectedCharge(p, '2031-01')).toBe(0)
+    expect(expectedCharge(p, '2031-04')).toBe(30000)
+    expect(expectedToDate(p, '2031-04')).toBe(30000)
+  })
   it('ingen version før første from giver 0', () => {
     const p = makePost('x', 'p', [['2030-05', 100]])
     expect(expectedCharge(p, '2030-04')).toBe(0)
