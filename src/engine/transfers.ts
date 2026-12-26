@@ -4,6 +4,11 @@ import { versionAt } from './budget'
 import { expectedTransfer } from './pools'
 import { csvTransactions, expectedDate, lineTiming } from './balance'
 
+/** To overførselsbeløb regnes som ens, hvis de afviger mindre end tolerancen (standard 1 kr.) – så hele kroner er ok. */
+export function sameAmount(data: BudgetData, a: Ore, b: Ore): boolean {
+  return Math.abs(a - b) < toOre(data.settings.exactToleranceKr || 1)
+}
+
 /** "Sat op i banken" (øre). */
 export function bankAmount(line: TransferLine, m: Month): Ore {
   const v = versionAt(line.bankAmounts, m)
@@ -96,10 +101,10 @@ export function transferStatus(
   const base = { expected, bank, received: rec }
   // Allerede modtaget: vurdér det modtagne beløb (den faste overførsel kan først rettes fra næste måned)
   if (rec !== null) {
-    if (rec === bank && rec === expected) return { ...base, kind: 'received', diff: 0 }
-    return { ...base, kind: 'differs', diff: rec - (rec !== bank ? bank : expected) }
+    if (sameAmount(data, rec, bank) && sameAmount(data, rec, expected)) return { ...base, kind: 'received', diff: 0 }
+    return { ...base, kind: 'differs', diff: rec - (!sameAmount(data, rec, bank) ? bank : expected) }
   }
-  if (expected !== bank) return { ...base, kind: 'fix', diff: expected - bank }
+  if (!sameAmount(data, expected, bank)) return { ...base, kind: 'fix', diff: expected - bank }
   if (m < data.settings.importStartDate.slice(0, 7)) return { ...base, kind: 'assumed', diff: 0 }
   const cur = today.slice(0, 7)
   // Forventet dato ud fra lært timing; ligger den før første importerede postering, kan vi ikke vide det

@@ -3,7 +3,7 @@ import { formatOre, toOre, type Ore } from './money'
 import { addDays, addMonths, formatDate, formatMonth, monthName, monthNumber, monthOf, monthRange, yearOf } from './months'
 import { chargeFactor, expectedCharge, expectedToDate } from './budget'
 import { hasAllocation, paid, paidToDate } from './paid'
-import { bankAmount, received } from './transfers'
+import { bankAmount, received, sameAmount } from './transfers'
 import { expectedTransfer, poolControlIssues } from './pools'
 import { csvTransactions, expectedDate, forecast, importStartMonth, latestCsvDate, postTiming } from './balance'
 import { previewPostChange } from './changes'
@@ -200,7 +200,7 @@ export function computeFlags(data: BudgetData, today: ISODate, viewer: Viewer): 
     for (const m of [cur, next]) {
       const exp = expectedTransfer(data, line.id, m)
       const bank = bankAmount(line, m)
-      if (exp === bank) continue
+      if (sameAmount(data, exp, bank)) continue
       const own = line.personId === viewer.personId
       flags.push({
         key: `TRANSFER_SETUP_MISMATCH:${line.id}:${m}:${exp}`, type: 'TRANSFER_SETUP_MISMATCH', severity: 'action', month: m,
@@ -218,7 +218,7 @@ export function computeFlags(data: BudgetData, today: ISODate, viewer: Viewer): 
     for (const m of [addMonths(cur, -1), cur]) {
       const rec = received(data, line.id, m)
       const bank = bankAmount(line, m)
-      if (rec === null || rec === bank) continue
+      if (rec === null || sameAmount(data, rec, bank)) continue
       const key = `TRANSFER_RECEIVED_DIFFERS:${line.id}:${m}`
       flags.push({
         key, type: 'TRANSFER_RECEIVED_DIFFERS', severity: 'warning', month: m, personId: line.personId,

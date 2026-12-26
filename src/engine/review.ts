@@ -6,7 +6,7 @@ import { roundKrOre, toOre, type Ore } from './money'
 import { addDays, addMonths, monthOf } from './months'
 import { chargeFactor, expectedCharge } from './budget'
 import { paid } from './paid'
-import { bankAmount, received } from './transfers'
+import { bankAmount, received, sameAmount } from './transfers'
 import { activeAnchor, expectedTransfer, findPool, otherPerson } from './pools'
 import { csvTransactions, expectedDate, latestCsvDate, lineTiming } from './balance'
 import { computeFlags, type Flag } from './flags'
@@ -170,7 +170,7 @@ export function reviewMonth(data: BudgetData, m: Month, today: ISODate, viewer: 
       if (received(data, line.id, mm) !== null) continue
       const exp = expectedTransfer(data, line.id, mm)
       const bank = bankAmount(line, mm)
-      if (exp !== bank) {
+      if (!sameAmount(data, exp, bank)) {
         const key = `SETUP:${line.id}:${mm}:${exp}`
         transfers.push({ key, kind: 'setup', line, month: mm, expected: exp, bank, received: null, seen: seen.has(key) })
       }
@@ -179,10 +179,10 @@ export function reviewMonth(data: BudgetData, m: Month, today: ISODate, viewer: 
     const rec = received(data, line.id, m)
     const bank = bankAmount(line, m)
     const exp = expectedTransfer(data, line.id, m)
-    if (rec !== null && rec !== bank) {
+    if (rec !== null && !sameAmount(data, rec, bank)) {
       const key = `RECEIVED:${line.id}:${m}`
       transfers.push({ key, kind: 'received', line, month: m, expected: exp, bank, received: rec, seen: seen.has(key) || seen.has(`TRANSFER_RECEIVED_DIFFERS:${line.id}:${m}`) })
-    } else if (rec !== null && rec !== exp) {
+    } else if (rec !== null && !sameAmount(data, rec, exp)) {
       const key = `SHORTFALL:${line.id}:${m}`
       transfers.push({ key, kind: 'shortfall', line, month: m, expected: exp, bank, received: rec, seen: seen.has(key) })
     }

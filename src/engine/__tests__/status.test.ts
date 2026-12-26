@@ -85,4 +85,12 @@ describe('udbetalinger', () => {
     // november-overførslen kom 30. okt. – før første import
     expect(transferStatus(d, d.transferLines[0], '2030-11', '2030-12-10', '2030-12-01').kind).toBe('assumed')
   })
+
+  it('afrunding til hele kroner (under 1 kr.) regnes som passende', () => {
+    const d = data()
+    d.transferLines[1].bankAmounts = [{ from: '2030-01', amount: 50.5 }]
+    expect(transferStatus(d, d.transferLines[1], '2030-12', '2030-12-10', null).kind).not.toBe('fix')
+    d.transferLines[1].bankAmounts = [{ from: '2030-01', amount: 51 }]
+    expect(transferStatus(d, d.transferLines[1], '2030-12', '2030-12-10', null).kind).toBe('fix')
+  })
 })
